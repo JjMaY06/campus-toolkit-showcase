@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Campus Operations Toolkit — Built on Google Workspace</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="assets/gallery.css" />
+</head>
+<body>
+
+<header class="hero">
+  <div class="hero-inner">
+    <span class="eyebrow"><span class="dot"></span> Live &amp; in production at Harford Christian School</span>
+    <h1>Campus operations, <span class="accent">rebuilt on tools you already pay for.</span></h1>
+    <p class="lede">
+      A suite of custom web apps built entirely on Google Workspace &amp; Apps Script — no new
+      servers, no per-seat SaaS fees, no vendor lock-in. Each one below is a <b>real, clickable
+      demo</b> running on realistic sample data. Click in and try them.
+    </p>
+    <div class="hero-stats">
+      <div class="hero-stat"><div class="n" data-tool-count>16</div><div class="l">Operational tools</div></div>
+      <div class="hero-stat"><div class="n">$0</div><div class="l">Added license cost</div></div>
+      <div class="hero-stat"><div class="n">100%</div><div class="l">Google Workspace-native</div></div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="section-head">
+    <h2>Explore the toolkit</h2>
+    <p>Every card opens a working version of the real app. Data is fabricated for the demo —
+       no student, staff, or family records are included.</p>
+  </div>
+
+  <nav class="jump" aria-label="Jump to a group">
+    <a href="#safety"><span aria-hidden="true">🛡️</span> Safety & Facilities <span class="jump-n" data-count="safety"></span></a>
+    <a href="#students"><span aria-hidden="true">🎒</span> Students, Families & the School Day <span class="jump-n" data-count="students"></span></a>
+    <a href="#athletics"><span aria-hidden="true">🦅</span> Athletics, Events & Competitions <span class="jump-n" data-count="athletics"></span></a>
+    <a href="#office"><span aria-hidden="true">🗂️</span> Business Office & Staff <span class="jump-n" data-count="office"></span></a>
+    <a href="#services"><span aria-hidden="true">🏫</span> Campus Services & Displays <span class="jump-n" data-count="services"></span></a>
+  </nav>
+
+  <section class="group" id="safety">
+    <div class="group-head">
+      <span class="group-icon" aria-hidden="true">🛡️</span>
+      <div>
+        <h2>Safety & Facilities</h2>
+        <p>Doors, lockdown, bells, sensors and who is on campus right now — one master schedule, one event log.</p>
+      </div>
+    </div>
+    <div class="grid">
+
+    <article class="card live" data-tool="campus-control">
+      <button class="info" data-tool="campus-control" aria-label="Quick summary of Campus Control">i</button>
+      <div class="icon">🛡️</div>
+      <h3>Campus Control</h3>
+      <p class="desc">Our integrated automation suite — schedule-driven door control, event &amp;
+        facility approvals, and emergency lockdown — all reading from one master schedule that
+        auto-adjusts for weather, calendar events, and athletics.</p>
+      <div class="replaces"><b>Replaces:</b> manual lock/unlock rounds, emailed facility requests, and PA-only lockdowns.</div>
+      <div class="card-foot">
+        <button class="learn" data-tool="campus-control">Why we built it →</button>
+        <a class="launch" href="demos/campus-control/index.html">Launch demo →</a>
+      </div>
+    </article>
+
+    <article class="card live" data-tool="campus-presence">
+      <button class="info" data-tool="campus-presence" aria-label="Quick summary of Campus Presence">i</button>
+      <div class="icon">🪪</div>
+      <h3>Campus Presence</h3>
+      <p class="desc">Sign-in / sign-out on two iPad kiosks at the visitor entrances, and the live
+        answer to <b>who is on campus right now</b>. Visitors badge themselves in; students sign in
+        late or out early; a hard <b>authorised-pickup check</b> turns a stranger&rsquo;s attempt
+        into an office flag rather than a sign-out. Presence is derived from an append-only event
+        log, so the board, the printable muster and the lockdown screens all read one source.</p>
+      <div class="replaces"><b>Replaces:</b> a paper clipboard at each entrance, a phone call to the classroom, and somebody&rsquo;s memory of who is allowed to collect which child.</div>
+      <div class="card-foot">
+        <button class="learn" data-tool="campus-presence">Why we built it →</button>
+        <a class="launch" href="demos/campus-presence/index.html">Launch demo →</a>
+      </div>
+    </article>
+
+    <article class="card live" data-tool="memo-check">
+      <button class="info" data-tool="memo-check" aria-label="Quick summary of Memo Check">i</button>
+      <div class="icon">📨</div>
+      <h3>Memo Check</h3>
+      <p class="desc">Reads every email to the all-staff list and spots what should change the campus
+        plan: a chapel moved to Wednesday, an early release, an evening concert that needs doors open.
+        Each proposal is checked against what Campus Control already plans and lands in a review queue
+        with the email&rsquo;s own words. Nothing changes until a schedule editor approves it, and an
+        hourly check confirms the change reached the plan before marking it <b>applied</b>.</p>
+      <div class="replaces"><b>Replaces:</b> someone reading the Friday memo against the bell and door schedules, and hoping nothing slipped between the email and the controller.</div>
+      <div class="card-foot">
+        <button class="learn" data-tool="memo-check">Why we built it →</button>
+        <a class="launch" href="demos/memo-check/index.html">Launch demo →</a>
+      </div>
+    </article>
+
+    </div>
+  </section>
+
+  <section class="group" id="students">
+    <div class="group-head">
+      <span class="group-icon" aria-hidden="true">🎒</span>
+      <div>
+        <h2>Students, Families & the School Day</h2>
+        <p>Built on the SIS export: where every student is this period, how they get home, and how families meet their teachers.</p>
+      </div>
+    </div>
+    <div class="grid">
+
+    <article class="card live" data-tool="facts-directory">
+      <button class="info" data-tool="facts-directory" aria-label="Quick summary of Directory Search">i</button>
+      <div class="icon">🔎</div>
+      <h3>Directory Search</h3>
+      <p class="desc">Type a name, a parent's email, a subject or a grade and get the answer as you
+        type — student, guardian and teacher records, class rosters, emergency contacts, and each
+        student's schedule with the class they're in <b>right now</b> highlighted, plus an
+        absent/late badge straight from attendance. <b>Room schedules</b> show what's in every
+        classroom today and which ones are free right now.</p>
+      <div class="replaces"><b>Replaces:</b> logging into the SIS (or asking the office) for a phone number, an emergency contact, or where a student is this period.</div>
+      <div class="card-foot">
+        <button class="learn" data-tool="facts-directory">Why we built it →</button>
+        <a class="launch" href="demos/facts-directory/index.html">Launch demo →</a>
+      </div>
+    </article>
+
+    <article class="card live" data-tool="student-portal">
+      <button class="info" data-tool="student-portal" aria-label="Quick summary of Student Portal">i</button>
+      <div class="icon">🎒</div>
+      <h3>Student Portal</h3>
+      <p class="desc">A phone-first app each student signs into with their school account. One list of
+        <b>what is due</b>, built from homework the teacher typed in prose, lesson plans and the gradebook,
+        with every item given a date (&ldquo;due Thursday&rdquo;, &ldquo;quiz 9/29&rdquo;, or the next school
+        day). The week&rsquo;s schedule with the class meeting <b>right now</b>, bell delays and closed days
+        honoured; scores and class averages; attendance; and for athletes, today&rsquo;s game with the
+        dismissal time read out of the coach&rsquo;s calendar note.</p>
+      <div class="replaces"><b>Replaces:</b> a student checking six class pages in the SIS, a homework note that vanished by Tuesday, and asking a coach what time the bus leaves.</div>
+      <div class="card-foot">
+        <button class="learn" data-tool="student-portal">Why we built it →</button>
+        <a class="launch" href="demos/student-portal/index.html">Launch demo →</a>
+      </div>
+    </article>
+
+    <article class="card live" data-tool="transportation">
+      <button class="info" data-tool="transportation" aria-label="Quick summary of Dismissal Board">i</button>
+      <div class="icon">🚌</div>
+      <h3>Dismissal Board</h3>
+      <p class="desc">Who is in each bus, van and car lane at 3:10 — and who <b>not</b> to wait for.
+        Four lanes (Bus · Car · Early Bird · Staff Kid) built nightly from the SIS, cross-checked
+        against attendance and mid-day sign-outs, with route colours matching the sticks children
+        carry, today-only changes that stamp who made them, and a ramp / classroom / walk-up view
+        for each job.</p>
+      <div class="replaces"><b>Replaces:</b> a transportation report, a paper attendance list and a call to the office, read against each other at the ramp.</div>
+      <div class="card-foot">
+        <button class="learn" data-tool="transportation">Why we built it →</button>
+        <a class="launch" href="demos/transportation/index.html">Launch demo →</a>
+      </div>
+    </article>
+
+    <article class="card live" data-tool="transpo-routes">
+      <button class="info" data-tool="transpo-routes" aria-label="Quick summary of Driver Routes">i</button>
+      <div class="icon">🚍</div>
+      <h3>Driver Routes</h3>
+      <p class="desc">The route sheet a bus driver or <b>substitute</b> opens on their own phone —
+        no school email, no Google account. A link plus a short PIN gets them their route in stop
+        order: who to expect at each stop, who <b>not</b> to wait for, the bus number and stick
+        colour, and a tick list as children board. The transportation office gets the other half:
+        who is actually using it, a full activity log, PIN resets, and the stop editor. Adoption is
+        partial by design, so a route nobody has checked reads <b>&ldquo;Not checked&rdquo;</b>,
+        never &ldquo;0 boarded&rdquo;.</p>
+      <div class="replaces"><b>Replaces:</b> a student-name-sorted list handed to a substitute who has never driven the route, and no way to tell whether a child actually got on.</div>
+      <div class="card-foot">
+        <button class="learn" data-tool="transpo-routes">Why we built it →</button>
+        <a class="launch" href="demos/transpo-routes/index.html">Launch demo →</a>
+      </div>
+    </article>
+
+    <article class="card live" data-tool="conferences">
+      <button class="info" data-tool="conferences" aria-label="Quick summary of Parent-Teacher Conferences">i</button>
+      <div class="icon">🗓️</div>
+      <h3>Parent-Teacher Conferences</h3>
+      <p class="desc">One sign-up for the whole family. A parent arrives from the school portal already
+        signed in, sees every child's classes as paper-style sheets, picks times across all of
+        them with a warning if two children collide, and saves once. Who they should meet is
+        worked out from the SIS by grade: the classroom teacher in K&ndash;3, the core teachers in
+        4&ndash;6, every class in 7&ndash;12. Teachers block their own unavailable times on a grid
+        that refuses to block a slot a parent already holds.</p>
+      <div class="replaces"><b>Replaces:</b> a paper sign-up sheet outside each classroom door, and a parent of three juggling thirteen teachers by email.</div>
+      <div class="card-foot">
+        <button class="learn" data-tool="conferences">Why we built it →</button>
+        <a class="launch" href="demos/conferences/index.html">Launch demo →</a>
+      </div>
+    </article>
+
+    <article class="card live" data-tool="elc-assessments">
+      <button class="info" data-tool="elc-assessments" aria-label="Quick summary of ELC Student Assessments">i</button>
+      <div class="icon">📚</div>
+      <h3>ELC Student Assessments</h3>
+      <p class="desc">The special-education team's K&ndash;6 reading and math screening record. A
+        classroom teacher <b>flags a concern</b>; ELC staff score DIBELS 8, CORE Phonics, easyCBM,
+        DRA or Lexile against the <b>published benchmark tables</b>, with the DIBELS composite,
+        ORF accuracy and Maze worked out for them. Each student's profile shows growth across
+        years, tiers and what needs retesting; the dashboard rolls the school into at risk, some
+        risk, on track and not yet assessed, by grade.</p>
+      <div class="replaces"><b>Replaces:</b> score sheets in binders, a hand-worked composite score, and an email to ELC that nobody could track to done.</div>
+      <div class="card-foot">
+        <button class="learn" data-tool="elc-assessments">Why we built it →</button>
+        <a class="launch" href="demos/elc-assessments/index.html">Launch demo →</a>
+      </div>
+    </article>
+
+    </div>
+  </section>
+
+  <section class="group" id="athletics">
+    <div class="group-head">
+      <span class="group-icon" aria-hidden="true">🦅</span>
+      <div>
+        <h2>Athletics, Events & Competitions</h2>
+        <p>Game-day logistics, concessions and the gym display, plus the competitions the school hosts.</p>
+      </div>
+    </div>
+    <div class="grid">
+
+    <article class="card live" data-tool="athletics">
+      <button class="info" data-tool="athletics" aria-label="Quick summary of Athletics Logistics">i</button>
+      <div class="icon">🦅</div>
+      <h3>Athletics Logistics</h3>
+      <p class="desc">Rosters, attendance, and travel manifests for every team — coaches see who's
+        missing and who rides the bus; parents manage pickups.</p>
+      <div class="replaces"><b>Replaces:</b> spreadsheets, group texts, and clipboard checklists.</div>
+      <div class="card-foot">
+        <button class="learn" data-tool="athletics">Why we built it →</button>
+        <a class="launch" href="demos/talon-hub/index.html">Launch demo →</a>
+      </div>
+    </article>
+
+    <article class="card live" data-tool="concessions">
+      <button class="info" data-tool="concessions" aria-label="Quick summary of Concessions Ordering System">i</button>
+      <div class="icon">🍿</div>
+      <h3>Concessions Ordering System</h3>
+      <p class="desc">One ordering system, three synced screens — an order kiosk, a live TV menu
+        board, and a kitchen display — all driven by a single Google Sheet. Switch between them
+        right inside the demo.</p>
+      <div class="replaces"><b>Replaces:</b> cash boxes and handwritten orders.</div>
+      <div class="card-foot">
+        <button class="learn" data-tool="concessions">Why we built it →</button>
+        <a class="launch" href="demos/pos/index.html">Launch demo →</a>
+      </div>
+    </article>
+
+    <article class="card live" data-tool="gym-tv">
+      <button class="info" data-tool="gym-tv" aria-label="Quick summary of Gym Display TV">i</button>
+      <div class="icon">🏀</div>
+      <h3>Gym Display TV</h3>
+      <p class="desc">An unattended gym TV that flips itself to game mode from the athletics calendar —
+        showing the live concession menu (stock + specials) on game nights and a photo/announcement
+        carousel the rest of the time.</p>
+      <div class="replaces"><b>Replaces:</b> a second display someone had to switch on and load by hand.</div>
+      <div class="card-foot">
+        <button class="learn" data-tool="gym-tv">Why we built it →</button>
+        <a class="launch" href="demos/gym-tv/index.html">Launch demo →</a>
+      </div>
+    </article>
+
+    <article class="card live" data-tool="macs">
+      <button class="info" data-tool="macs" aria-label="Quick summary of MACS Fine Arts">i</button>
+      <div class="icon">🎭</div>
+      <h3>MACS Fine Arts</h3>
+      <p class="desc">Registration for a multi-school fine arts competition the school hosts. Each school
+        signs in with a one-time emailed code, enters its students and groups across 70-plus Bible, music,
+        speech and art categories (with rosters for ensembles and PDF uploads for art), and submits once. The
+        admin console edits every category, field template, room, judge and school the form is built from,
+        shows each submission with its automatic cross-references, and archives the year.</p>
+      <div class="replaces"><b>Replaces:</b> a JotForm with free-text "also entered in" boxes and a staff member rebuilding the day grid by hand.</div>
+      <div class="card-foot">
+        <button class="learn" data-tool="macs">Why we built it →</button>
+        <a class="launch" href="demos/macs/index.html">Launch demo →</a>
+      </div>
+    </article>
+
+    </div>
+  </section>
+
+  <section class="group" id="office">
+    <div class="group-head">
+      <span class="group-icon" aria-hidden="true">🗂️</span>
+      <div>
+        <h2>Business Office & Staff</h2>
+        <p>Purchasing, leave, forms, and every account a new hire or new student needs on day one.</p>
+      </div>
+    </div>
+    <div class="grid">
+
+    <article class="card live" data-tool="purchasing">
+      <button class="info" data-tool="purchasing" aria-label="Quick summary of Purchasing">i</button>
+      <div class="icon">🧾</div>
+      <h3>Purchasing &amp; Procurement</h3>
+      <p class="desc">A catalog-based purchase-request portal with role-based approval routing,
+        PO generation, and spend analytics.</p>
+      <div class="replaces"><b>Replaces:</b> paper POs and manual budget tracking.</div>
+      <div class="card-foot">
+        <button class="learn" data-tool="purchasing">Why we built it →</button>
+        <a class="launch" href="demos/purchasing/index.html">Launch demo →</a>
+      </div>
+    </article>
+
+    <article class="card live" data-tool="leave-sub">
+      <button class="info" data-tool="leave-sub" aria-label="Quick summary of Leave & Substitute Tracker">i</button>
+      <div class="icon">📆</div>
+      <h3>Leave &amp; Substitute Tracker</h3>
+      <p class="desc">Staff absence requests with substitute coverage, a coverage heatmap, and
+        forecasting for administrators.</p>
+      <div class="replaces"><b>Replaces:</b> paper leave slips and sub phone trees.</div>
+      <div class="card-foot">
+        <button class="learn" data-tool="leave-sub">Why we built it →</button>
+        <a class="launch" href="demos/leave-sub/index.html">Launch demo →</a>
+      </div>
+    </article>
+
+    <article class="card live" data-tool="custom-forms">
+      <button class="info" data-tool="custom-forms" aria-label="Quick summary of Custom Forms">i</button>
+      <div class="icon">📝</div>
+      <h3>Custom Forms</h3>
+      <p class="desc">A school-owned form builder that replaces JotForm — 18+ field types, conditional
+        logic, e-signatures, file uploads, and approval routing. Parents verify by email and forms
+        auto-fill their own children from the student directory — down to the state sports physical
+        form, printed already filled in for each child.</p>
+      <div class="replaces"><b>Replaces:</b> JotForm / Google Forms and hand-typed student info.</div>
+      <div class="card-foot">
+        <button class="learn" data-tool="custom-forms">Why we built it →</button>
+        <a class="launch" href="demos/custom-forms/index.html">Launch demo →</a>
+      </div>
+    </article>
+
+    <article class="card live" data-tool="staff-onboarding">
+      <button class="info" data-tool="staff-onboarding" aria-label="Quick summary of Staff Onboarding">i</button>
+      <div class="icon">🎓</div>
+      <h3>Staff Onboarding</h3>
+      <p class="desc">Every new staff account automatically receives an onboarding email linking to a
+        role-picker page — fulltime staff, teacher, sub, coach, or support staff each see their own
+        setup instructions, edited by a non-technical owner in Google Docs.</p>
+      <div class="replaces"><b>Replaces:</b> HR hand-writing a different instruction email for every single hire.</div>
+      <div class="card-foot">
+        <button class="learn" data-tool="staff-onboarding">Why we built it →</button>
+        <a class="launch" href="demos/staff-onboarding/index.html">Launch demo →</a>
+      </div>
+    </article>
+
+    <article class="card live" data-tool="onboarding-tracker">
+      <button class="info" data-tool="onboarding-tracker" aria-label="Quick summary of Onboarding Tracker">i</button>
+      <div class="icon">🧾</div>
+      <h3>Onboarding Tracker</h3>
+      <p class="desc">When a new-hire request is raised in the identity platform, its email becomes a record
+        on one IT + HR dashboard: who starts when, in which department, with a countdown to the first day.
+        IT and HR each tick their own checklist (account, equipment, badge, offer letter, I-9, payroll,
+        handbook, orientation, benefits), comments on the request collect in one discussion log, and the
+        approval or rejection moves the record on its own.</p>
+      <div class="replaces"><b>Replaces:</b> a hire-by-hire email thread between IT and HR about who still needs a laptop, a badge or an I-9.</div>
+      <div class="card-foot">
+        <button class="learn" data-tool="onboarding-tracker">Why we built it →</button>
+        <a class="launch" href="demos/onboarding-tracker/index.html">Launch demo →</a>
+      </div>
+    </article>
+
+    <article class="card live" data-tool="facts-provisioning">
+      <button class="info" data-tool="facts-provisioning" aria-label="Quick summary of Account Provisioning">i</button>
+      <div class="icon">🔑</div>
+      <h3>Account Provisioning</h3>
+      <p class="desc">New enrollments flow from the FACTS SIS into auto-created Google Workspace
+        accounts (email, org-unit, password) — which then drive Microsoft 365 license assignment.
+        A dry-run → create → sync console.</p>
+      <div class="replaces"><b>Replaces:</b> IT hand-creating every student's Google &amp; Microsoft account from spreadsheets.</div>
+      <div class="card-foot">
+        <button class="learn" data-tool="facts-provisioning">Why we built it →</button>
+        <a class="launch" href="demos/facts-provisioning/index.html">Launch demo →</a>
+      </div>
+    </article>
+
+    </div>
+  </section>
+
+  <section class="group" id="services">
+    <div class="group-head">
+      <span class="group-icon" aria-hidden="true">🏫</span>
+      <div>
+        <h2>Campus Services & Displays</h2>
+        <p>The library, the lunch room and the front-desk TV.</p>
+      </div>
+    </div>
+    <div class="grid">
+
+    <article class="card live" data-tool="library">
+      <button class="info" data-tool="library" aria-label="Quick summary of Library Catalog">i</button>
+      <div class="icon">📚</div>
+      <h3>Library Catalog</h3>
+      <p class="desc">A kid-friendly catalog with instant search, browse-by-genre and reading level,
+        staff picks, self-service checkout, and student &amp; parent reading dashboards.</p>
+      <div class="replaces"><b>Replaces:</b> handwritten checkout cards tucked in each book cover.</div>
+      <div class="card-foot">
+        <button class="learn" data-tool="library">Why we built it →</button>
+        <a class="launch" href="demos/library/index.html">Launch demo →</a>
+      </div>
+    </article>
+
+    <article class="card live" data-tool="lunch-inventory">
+      <button class="info" data-tool="lunch-inventory" aria-label="Quick summary of Lunch Inventory">i</button>
+      <div class="icon">🍎</div>
+      <h3>Lunch Inventory</h3>
+      <p class="desc">A count kiosk, shipment intake with per-batch expiry tracking, and an admin
+        dashboard — reorder lists, expiry alerts, pizza sell-through, and usage-trend charts, all
+        on one Google Sheet.</p>
+      <div class="replaces"><b>Replaces:</b> paper counts, guesswork reordering, and untracked expiry dates.</div>
+      <div class="card-foot">
+        <button class="learn" data-tool="lunch-inventory">Why we built it →</button>
+        <a class="launch" href="demos/lunch-inventory/index.html">Launch demo →</a>
+      </div>
+    </article>
+
+    <article class="card live" data-tool="lobby-tv">
+      <button class="info" data-tool="lobby-tv" aria-label="Quick summary of Lobby Display TV">i</button>
+      <div class="icon">📺</div>
+      <h3>Lobby Display TV</h3>
+      <p class="desc">A front-desk TV that rotates announcement slides, photo carousels, and live
+        game streams — pushed from a one-click control dashboard and updated in ~20 seconds.</p>
+      <div class="replaces"><b>Replaces:</b> a static printed sign or a TV updated by hand with a laptop.</div>
+      <div class="card-foot">
+        <button class="learn" data-tool="lobby-tv">Why we built it →</button>
+        <a class="launch" href="demos/lobby-tv/index.html">Launch demo →</a>
+      </div>
+    </article>
+
+    </div>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <div class="foot-inner">
+    <p><span class="pill">Built on Google Apps Script</span></p>
+    <p>These tools were designed and built for <b>Harford Christian School</b> and run in daily
+       production. The demos on this page use <b>fabricated sample data</b> — no real student,
+       staff, or family information is present.</p>
+    <p>Interested in bringing one of these to your organization? <b>Contact: joshmay@harfordchristian.org</b></p>
+  </div>
+</footer>
+
+<div id="sc-modal" class="sc-modal-backdrop" hidden>
+  <div class="sc-modal" role="dialog" aria-modal="true" aria-labelledby="sc-modal-title-el">
+    <button class="sc-modal-close" aria-label="Close">✕</button>
+    <div class="sc-modal-head">
+      <span class="sc-modal-icon" aria-hidden="true"></span>
+      <h2 class="sc-modal-title" id="sc-modal-title-el"></h2>
+    </div>
+    <div class="sc-modal-body"></div>
+    <div class="sc-modal-foot"><a class="launch sc-modal-launch" href="#">Launch demo →</a></div>
+  </div>
+</div>
+
+<script src="assets/gallery.js"></script>
+
+</body>
+</html>

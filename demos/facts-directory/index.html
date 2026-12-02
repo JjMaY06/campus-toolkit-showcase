@@ -1,0 +1,3581 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<base target="_top">
+<style>
+  /* Varsity theme (V6, chosen 2026-07-24): HCS red page, white cards, gold accents.
+     ONE theme in all modes: `only light` is the hard opt-out that stops Chrome Auto Dark
+     from reinterpreting the palette (it was inverting red/cream to greens and breaking
+     input contrast). Every color is explicit — nothing left for the browser to guess. */
+  :root {
+    color-scheme: only light;
+    --red: #8E1420; --red-deep: #6d0f18; --gold: #F2B705; --gold-ink: #3a2a00;
+    --page: #8E1420; --title: #fff; --who: #e9c2c7; --status: #f0d3d7;
+    /* NOTE: avoid warm-light backgrounds (cream/ivory) anywhere — forced dark mode
+       (Chrome Auto Dark inside the GAS wrapper frame, immune to color-scheme opt-outs)
+       darkens them into ugly olive. Dark saturated colors like the red pass through. */
+    --card: #fff; --card-border: #6d0f18; --line: #e5e7eb;
+    --tabhead-bg: #8E1420; --tabhead-fg: #fff;
+    --dt: #6b7280; --dd: #1f2430;
+    --input-bg: #fff; --input-ink: #1f2430; --input-border: #6d0f18;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { font-family: -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--dd);
+         background: var(--page); margin: 0; padding: 1rem; min-height: 100dvh;
+         overscroll-behavior-y: contain; touch-action: manipulation; }
+  .wrap { max-width: 56rem; margin: 0 auto; }
+  /* sticky search area (house pattern: sticky top bar) — stays put while scrolling results */
+  .top { position: sticky; top: 0; z-index: 10; background: var(--page);
+         margin: -1rem -1rem 0; padding: 1rem 1rem .75rem; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem;
+           flex-wrap: wrap; margin: 0 0 .8rem; }
+  h1 { font-size: 1.2rem; margin: 0; color: var(--title); font-weight: 700; }
+  h1 b { color: var(--gold); }
+  .who { color: var(--who); font-size: .8rem; }
+  .searchbar { display: flex; gap: .5rem; }
+  /* the way IN to the favourites view — a chip under the search bar, gold so it reads as
+     "yours". 44px tall per the house touch rule. */
+  .favview { margin: .6rem 0 0; min-height: 44px; padding: .4rem .9rem; font-size: .85rem;
+             background: var(--gold); color: var(--gold-ink); border-radius: 1.4rem; }
+  .favview[hidden] { display: none; }
+  /* inputs >= 16px so iOS doesn't zoom on focus; tap targets >= 44px (HCS house rules) */
+  #q { flex: 1; font-size: 1.05rem; min-height: 44px; padding: .6rem .8rem;
+       border: 1px solid var(--input-border); border-radius: .5rem;
+       background: var(--input-bg); color: var(--input-ink); caret-color: var(--gold); }
+  #q::placeholder { color: var(--dt); opacity: 1; }
+  #q:focus { outline: 2px solid var(--gold); border-color: transparent; }
+  button { font-size: 1rem; min-height: 44px; padding: .6rem 1.1rem; border: 0;
+           border-radius: .5rem; background: var(--gold); color: var(--gold-ink);
+           font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  .status { color: var(--status); font-size: .85rem; margin: .8rem 0; min-height: 1.2em; }
+
+  /* person list */
+  .people { background: var(--card); border: 1px solid var(--card-border); border-radius: .6rem;
+            overflow: hidden; }
+  .person { display: flex; align-items: center; justify-content: space-between; gap: .8rem;
+            width: 100%; text-align: left; background: none; border: 0; cursor: pointer;
+            min-height: 52px; padding: .55rem .9rem; border-bottom: 1px solid var(--line);
+            border-radius: 0; color: var(--dd); font-weight: 400; font-size: 1rem; }
+  .person:last-child { border-bottom: 0; }
+  .person:hover, .person:focus-visible { background: #FBECEE; }
+  .pname { font-weight: 600; }
+  .pmeta { color: var(--dt); font-size: .78rem; white-space: nowrap; }
+  .tag { background: var(--gold); color: var(--gold-ink); font-size: .62rem; font-weight: 700;
+         padding: .1em .45em; border-radius: .6em; vertical-align: middle; }
+  .grouplabel { color: #f0d3d7; font-size: .75rem; font-weight: 700; text-transform: uppercase;
+                letter-spacing: .06em; margin: .9rem 0 .35rem; }
+  .grouplabel:first-child { margin-top: 0; }
+  mark { background: var(--gold); color: var(--gold-ink); padding: 0 .1em; border-radius: .15em; }
+  mark.ex { background: #8FE39B; color: #0d3a17; } /* green = exact name match */
+  mark.cl { background: var(--gold); color: var(--gold-ink); } /* yellow = close spelling */
+
+  /* person detail */
+  /* min-height 44px per HCS touch rule — was 0, a ~20px tap target on phones */
+  .back { display: flex; align-items: center; background: none; border: 0; color: #fff;
+          font-size: .9rem; font-weight: 600; padding: 0 .6rem .4rem 0; min-height: 44px;
+          cursor: pointer; }
+  .tab { background: var(--card); border: 1px solid var(--card-border); border-radius: .6rem;
+         margin: 0 0 1rem; overflow: hidden; }
+  .tab > h2 { font-size: .9rem; margin: 0; padding: .55rem .9rem; background: var(--tabhead-bg);
+              color: var(--tabhead-fg); border-bottom: 1px solid var(--line); }
+  .tab > h2 small { color: #f0d3d7; font-weight: normal; }
+  /* collapsible sections: native <details> so it works without JS and stays keyboard-accessible */
+  details.tab > summary { font-size: .9rem; font-weight: 700; margin: 0; padding: .55rem .9rem;
+                          background: var(--tabhead-bg); color: var(--tabhead-fg);
+                          border-bottom: 1px solid var(--line); cursor: pointer;
+                          min-height: 44px; display: flex; align-items: center; gap: .4rem;
+                          list-style: none; -webkit-tap-highlight-color: transparent; }
+  details.tab > summary::-webkit-details-marker { display: none; } /* iOS/Safari default triangle */
+  details.tab > summary::marker { content: ''; }
+  details.tab > summary small { color: #f0d3d7; font-weight: normal; }
+  details.tab > summary:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+  details.tab > summary .chev { margin-left: auto; transition: transform .15s;
+                                border: solid #f0d3d7; border-width: 0 2px 2px 0;
+                                padding: 3px; transform: rotate(45deg); flex: none; }
+  details.tab[open] > summary .chev { transform: rotate(-135deg); }
+  details.tab:not([open]) > summary { border-bottom: 0; }
+  @media (prefers-reduced-motion: reduce) { details.tab > summary .chev { transition: none; } }
+  .hit { padding: .6rem .9rem; border-bottom: 1px solid var(--line); }
+  .hit:last-child { border-bottom: 0; }
+  .hit dl { display: grid; grid-template-columns: auto 1fr; gap: .1rem .8rem; margin: 0; }
+  .hit dt { color: var(--dt); font-size: .75rem; white-space: nowrap; padding-top: .12rem; }
+  .hit dd { margin: 0; font-size: .9rem; color: var(--dd); word-break: break-word; }
+  /* schedule rows: the class happening RIGHT NOW is bold with a gold rail */
+  .cls.now { font-weight: 700; background: #FFF8E1; box-shadow: inset 3px 0 0 var(--gold); }
+  .cls.now .t { color: #6b5400; font-weight: 600; }
+  .cls.off { opacity: .62; } /* doesn't meet today */
+  /* A class cut short, or missed entirely, by today's game dismissal. */
+  .cls.missed { background: #FDECEA; box-shadow: inset 0 0 0 2px #C62828; }
+  .cls.missed .t { color: #7f1d1d; }
+  .cls.now.missed { box-shadow: inset 0 0 0 2px #C62828, inset 3px 0 0 var(--gold); }
+  /* a class the planned early pickup costs (cut short or missed): a blue dot, the plan's colour */
+  .pickdot { display: inline-block; width: .6em; height: .6em; border-radius: 50%; background: #1d4ed8;
+             margin-right: .4em; vertical-align: .05em; }
+  /* hollow = planned, still to come; solid = it happened (signed out) */
+  .pickdot.ring { background: transparent; box-shadow: inset 0 0 0 2px #1d4ed8; }
+  .pickkey { font-size: .8rem; color: #1e3a8a; }
+  .nowtag { background: #8FE39B; color: #0d3a17; font-size: .62rem; font-weight: 700;
+            padding: .1em .45em; border-radius: .6em; vertical-align: middle; margin-left: .35rem; }
+  /* today's attendance — deliberately loud, it changes where a student physically is */
+  .att { font-size: .62rem; font-weight: 700; padding: .12em .5em; border-radius: .6em;
+         vertical-align: middle; margin-left: .35rem; white-space: nowrap; }
+  .att.absent { background: #C62828; color: #fff; }
+  .att.late { background: var(--gold); color: var(--gold-ink); }
+  .att.left { background: #6b7280; color: #fff; }
+  .att.out { background: #6d28d9; color: #fff; }   /* signed out — not in the building */
+  .att.back { background: #0e7490; color: #fff; }  /* signed out and came back */
+  .att.plan { background: #1d4ed8; color: #fff; }  /* early pickup planned by the office — still here */
+  /* homeschool — a standing fact, not today's news, so it stays quiet: outlined, never filled */
+  .hstag { font-size: .62rem; font-weight: 700; padding: .08em .45em; border-radius: .6em;
+           vertical-align: middle; margin-left: .35rem; white-space: nowrap;
+           border: 1px solid currentColor; opacity: .75; }
+  .attbar.out { background: #F3EEFF; color: #4c1d95; }
+  .attbar.back { background: #ECFEFF; color: #155e75; }
+  .assumed { color: var(--dt); font-style: italic; }
+  /* favourites: a quiet outline button, gold once set. 44px tap target per the house rule. */
+  .favrow { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+  .favbtn { background: none; border: 1px solid var(--input-border); color: var(--red);
+            font-size: .85rem; font-weight: 600; min-height: 44px; padding: .4rem .8rem; }
+  .favbtn.on { background: var(--gold); color: var(--gold-ink); border-color: var(--gold); }
+  .favrow .assumed { font-size: .75rem; }
+  .attbar { padding: .5rem .9rem; font-size: .85rem; background: #FDECEA;
+            border-bottom: 1px solid var(--line); color: #7f1d1d; }
+  .attbar.late { background: #FFF3CD; color: #6b5400; }
+  .attbar.left { background: #EEF0F2; color: #374151; }
+  /* A game today: green like the NOW tag — a scheduled leave, not a problem. Once the
+     dismissal has passed the child is actually OUT of the building, so it takes the same
+     purple as a sign-out (.attbar.out) — the page should read the same way for "gone at a
+     coach's dismissal" as for "gone because the office signed them out". */
+  /* A game today (Josh's spec, 2026-09-14): red frame, light red fill — the SAME treatment the
+     classes they'll miss get, so the bar and the affected rows read as one statement. */
+  .attbar.game { background: #FDECEA; color: #7f1d1d; border: 2px solid #C62828;
+                 border-radius: .4rem; margin: .6rem .9rem; padding: .55rem .8rem; }
+  /* An early pickup the office has planned (Campus Presence): framed like the game bar because it
+     is the same kind of fact (a scheduled leave), blue so the two never read as one another. */
+  .attbar.plan { background: #EFF6FF; color: #1e3a8a; border: 2px solid #1d4ed8;
+                 border-radius: .4rem; margin: .6rem .9rem; padding: .55rem .8rem; }
+  .attbar b { font-weight: 700; }
+  .clstime { float: right; color: var(--dt); font-size: .78rem; font-weight: 600; white-space: nowrap;
+             margin-left: .5rem; }
+  .cls.now .clstime { color: #6b5400; }
+  .daybar { padding: .5rem .9rem; font-size: .8rem; color: var(--dd);
+            background: #FBECEE; border-bottom: 1px solid var(--line); }
+  .daybar b { color: var(--red); }
+  .daybar.warn { background: #FFF3CD; }
+  .cls { padding: .55rem .9rem; border-bottom: 1px solid var(--line); font-size: .9rem; }
+  .cls:last-child { border-bottom: 0; }
+  .cls .t { color: var(--dt); font-size: .78rem; }
+  /* tappable class rows inside detail views (teacher's classes, student's schedule) */
+  button.cls { display: block; width: 100%; text-align: left; background: none;
+               border: 0; border-bottom: 1px solid var(--line); border-radius: 0;
+               color: var(--dd); font-weight: 400; font-family: inherit; cursor: pointer; }
+  button.cls:last-child { border-bottom: 0; }
+  button.cls:hover, button.cls:focus-visible { background: #FBECEE; }
+  /* Rooms view: an OPEN period reads green like the NOW tag — "free" is the good news here —
+     and stays visually lighter than a class so the eye lands on what IS booked. */
+  .cls.open { color: #0d3a17; }
+  .cls.open .ol { font-weight: 700; }
+  .cls.open.now { background: #EAF9EC; box-shadow: inset 3px 0 0 #2e9e45; }
+  .roomgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+              gap: .5rem; }
+  .roombtn { display: flex; flex-direction: column; align-items: flex-start; gap: .2rem;
+             background: var(--card); color: var(--dd); border: 1px solid var(--card-border);
+             text-align: left; font-weight: 400; min-height: 64px; padding: .55rem .7rem; }
+  .roombtn:hover, .roombtn:focus-visible { background: #FBECEE; }
+  .roombtn .rn { font-weight: 700; }
+  .roombtn .rs { color: var(--dt); font-size: .75rem; line-height: 1.25; }
+  .rpill { font-size: .62rem; font-weight: 700; padding: .1em .45em; border-radius: .6em;
+           white-space: nowrap; }
+  .rpill.open { background: #8FE39B; color: #0d3a17; }
+  .rpill.inuse { background: var(--gold); color: var(--gold-ink); }
+  .trunc { padding: .5rem .9rem; color: var(--dt); font-size: .8rem; font-style: italic;
+           background: var(--card); border: 1px solid var(--card-border);
+           border-radius: .6rem; margin-top: .6rem; }
+
+  /* HCS standard breakpoints: 640px phone, 380px tiny phone */
+  @media (max-width: 640px) {
+    body { padding: .75rem; }
+    .top { margin: -.75rem -.75rem 0; padding: .75rem .75rem .6rem; }
+    header { margin-bottom: .6rem; }
+    .who { display: none; } /* reclaim header space on phones */
+  }
+  @media (max-width: 380px) {
+    .hit dl { grid-template-columns: 1fr; gap: 0 0; }
+    .hit dt { padding-top: .3rem; }
+    .pmeta { white-space: normal; }
+  }
+</style>
+<!-- ===== Showcase demo shim (standalone build) ===== -->
+<link rel="stylesheet" href="../../assets/demo-banner.css">
+<script>window.DEMO_META = { name: "Directory Search" };</script>
+<script src="../../assets/gsr-shim.js"></script>
+<script src="data.js"></script>
+<script src="mock.js"></script>
+<script src="../../assets/demo-banner.js" defer></script>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <header>
+      <h1><b>HCS</b> Directory Search</h1>
+      <span class="who">demo.staff@example.edu</span>
+    </header>
+    <div class="searchbar">
+      <input id="q" type="search" placeholder="Student name, ID, parent email, homeroom…"
+             autofocus autocomplete="off">
+      <button id="go">Search</button>
+    </div>
+    <!-- Favourites were only reachable by CLEARING the search box, which nobody discovers
+         (Josh couldn't find his own, 2026-09-08). This chip is the way in. Hidden until the
+         user actually has favourites, so it never adds clutter for someone who doesn't. -->
+    <button id="favview" class="favview" hidden>★ Favourites</button>
+  </div>
+  <div class="status" id="status">Type a name — pick a student to see their full record.</div>
+  <div id="results"></div>
+</div>
+<script>
+// GENERATED from Search.gs by tools/build-client.mjs — DO NOT EDIT.
+/**
+ * facts-directory-search — PURE search logic, environment-agnostic (Node + GAS).
+ * No SpreadsheetApp here; callers supply already-loaded tab values.
+ * This exact file is exercised by tools/test-search.mjs (Node) and by Code.gs (GAS).
+ *
+ * Input tabs shape: [{ name: 'Sheet1', values: [[hdr,...],[cell,...],...] }]
+ * (values[0] is the header row, as returned by getDataRange().getValues()).
+ */
+
+var SEARCH_MAX_ROWS_PER_TAB = 100;
+
+/**
+ * Stringify a cell for matching/display. GAS getValues() yields Dates for date cells —
+ * AND for time-only cells, which Sheets stores as a time-of-day on the spreadsheet epoch
+ * 1899-12-30. Rendering those date-only silently destroyed every bell/period time
+ * ("08:36:00" -> "1899-12-30"), so:
+ *   - epoch 1899-12-30 + a time  -> "HH:MM:SS"        (a bare time value)
+ *   - a real date with a time    -> "YYYY-MM-DD HH:MM:SS"
+ *   - a real date at midnight    -> "YYYY-MM-DD"      (unchanged)
+ */
+function searchCellToString_(v) {
+  if (v === null || v === undefined) return '';
+  if (v instanceof Date) {
+    var p2 = function (n) { return ('0' + n).slice(-2); };
+    var hh = v.getHours(), mi = v.getMinutes(), ss = v.getSeconds();
+    var time = p2(hh) + ':' + p2(mi) + ':' + p2(ss);
+    var y = v.getFullYear(), mo = v.getMonth(), d = v.getDate();
+    if (y === 1899 && mo === 11 && d === 30) return time; // Sheets' time-only epoch
+    var date = y + '-' + p2(mo + 1) + '-' + p2(d);
+    return (hh || mi || ss) ? (date + ' ' + time) : date;
+  }
+  return String(v);
+}
+
+/**
+ * Deep-copy tabs with every cell stringified (dates → YYYY-MM-DD). Needed to hand
+ * tab data to the web client: google.script.run cannot serialize Date objects.
+ * All search/detail functions here accept serialized tabs identically to raw ones.
+ */
+function serializeTabs(tabs) {
+  return (tabs || []).map(function (t) {
+    return {
+      name: t.name,
+      values: (t.values || []).map(function (row) { return row.map(searchCellToString_); })
+    };
+  });
+}
+
+/**
+ * Search every cell of every tab for a query.
+ * Multi-word query = AND: every token must appear (case-insensitive substring)
+ * somewhere in the row. Header rows are never returned as hits.
+ *
+ * @param {Array<{name:string, values:Array<Array>}>} tabs
+ * @param {string} query
+ * @param {Object} [opts] { maxRowsPerTab=SEARCH_MAX_ROWS_PER_TAB }
+ * @return {{query:string, tokens:Array<string>, totalHits:number, tabs:Array<{
+ *   name:string, headers:Array<string>, hits:Array<{rowIndex:number, cells:Array<string>,
+ *   matchedCols:Array<number>}>, total:number, truncated:boolean}>}}
+ *   tabs[] only contains tabs with >=1 hit. rowIndex is the 1-based sheet row.
+ */
+function searchWorkbook(tabs, query, opts) {
+  opts = opts || {};
+  var cap = opts.maxRowsPerTab || SEARCH_MAX_ROWS_PER_TAB;
+
+  var tokens = String(query || '').toLowerCase().split(/\s+/).filter(function (t) { return t; });
+  var out = { query: String(query || ''), tokens: tokens, totalHits: 0, tabs: [] };
+  if (!tokens.length) return out;
+
+  (tabs || []).forEach(function (tab) {
+    var values = tab.values || [];
+    if (values.length < 2) return; // header-only or empty tab
+    var headers = values[0].map(searchCellToString_);
+
+    var hits = [];
+    var total = 0;
+    for (var r = 1; r < values.length; r++) {
+      var cells = values[r].map(searchCellToString_);
+      var lower = cells.map(function (c) { return c.toLowerCase(); });
+
+      var allTokensHit = tokens.every(function (t) {
+        return lower.some(function (c) { return c.indexOf(t) !== -1; });
+      });
+      if (!allTokensHit) continue;
+
+      total++;
+      if (hits.length < cap) {
+        var matchedCols = [];
+        lower.forEach(function (c, i) {
+          if (tokens.some(function (t) { return c.indexOf(t) !== -1; })) matchedCols.push(i);
+        });
+        hits.push({ rowIndex: r + 1, cells: cells, matchedCols: matchedCols });
+      }
+    }
+
+    if (total > 0) {
+      out.totalHits += total;
+      out.tabs.push({
+        name: tab.name,
+        headers: headers,
+        hits: hits,
+        total: total,
+        truncated: total > hits.length
+      });
+    }
+  });
+
+  return out;
+}
+
+/* ====================================================================
+   People search — the staff UI is a person picker: match PEOPLE (students),
+   list them, then fetch one person's full profile by ID. This keeps
+   "Ezra Hale" from surfacing Ezra Lindqvist just because his teacher is
+   Marguerite Hale: schedule teachers are NOT part of a person's search blob.
+   ==================================================================== */
+
+var SEARCH_MAX_PEOPLE = 50;
+var SEARCH_MAX_TEACHERS = 20;
+var SEARCH_MAX_CLASSES = 25;
+var PERIOD_TIMES_TAB = 'Period Times';
+var EMERGENCY_TAB_NAME = 'Emergency Contacts';
+var ATTENDANCE_TAB_NAME = 'Attendance Today';
+var PICKUP_TAB_NAME = 'PickupContacts';
+var ROSTER_TAB_NAME = 'Roster';
+var DIRECTORY_TAB_NAMES = ['Directory', 'Sheet1'];
+var SCHEDULES_TAB_NAME = 'Student Schedules';
+var TEACHERS_TAB_NAME = 'Teachers';
+
+/**
+ * Buildings for the Rooms view, each an EXPLICIT room list (Josh, 2026-09-23).
+ *
+ * FACTS rooms carry no building — /Scheduling/Rooms is just {id, name, size, schoolCode} — and
+ * the names don't encode one either: bare numbers are split between buildings (100-112 are HS,
+ * 701A/B hold 6th grade) and the shared spaces are words ("Gymnasium", "Band Room (EL)"). So a
+ * prefix rule can't express it; a list can. Names must match the export's Room cell EXACTLY.
+ * RUN_listRooms (Code.gs) flags any 7-12 room that isn't on a list, so a new room shows up
+ * as a diagnostic line rather than silently missing from the picker.
+ * Only the 7-12 grid has period times, which is why the other buildings wait on K4-6 periods.
+ */
+var ROOM_BUILDINGS = [
+  { id: 'hs', name: 'High School',
+    rooms: ['100', '101', '102', '103', '104', '105', '106', '107', '108', '109', '110', '111',
+            '112', '204', '602', '603', 'Library (HS)', 'Gymnasium', 'Band Room (EL)',
+            'Sanctuary (EL)'] }
+];
+
+/**
+ * Stable class identity. Two sections CAN share class code + teacher while meeting in
+ * different periods (real at HCS: BI08-LOC with the same teacher is both Period 1 and
+ * Period 3), so the FACTS Class ID wins when the export carries it; the old
+ * code+teacher key remains the fallback for pre-2026-08-06 exports.
+ */
+function classKey_(classId, code, teacher) {
+  return classId ? ('id:' + classId) : (code + '|' + teacher);
+}
+
+function searchTabByName_(tabs, names) {
+  for (var i = 0; i < (tabs || []).length; i++) {
+    if (names.indexOf(tabs[i].name) !== -1) return tabs[i];
+  }
+  return null;
+}
+
+/** @return {Object} header name (exact string) -> column index. */
+function searchHeaderMap_(headerRow) {
+  var map = {};
+  (headerRow || []).forEach(function (h, i) { map[searchCellToString_(h)] = i; });
+  return map;
+}
+
+/** A search token that means "homeschool students": homeschool, home-school, homeschooler(s)… */
+var SEARCH_HOMESCHOOL_TOKEN = /^home-?school/;
+
+/**
+ * Group the LONG-format directory tab (one row per student+guardian) into people.
+ * Parses columns by HEADER NAME (facts-api-sync's contract: columns are append-only).
+ * @return {Array<{id,name,grade,homeroom,homeroomTeacher,status,email,gender,locker,homeschool,
+ *                 guardians:Array<{name:string,emails:Array<string>}>}>} sorted by name.
+ */
+function buildPeople(tabs) {
+  var dir = searchTabByName_(tabs, DIRECTORY_TAB_NAMES);
+  if (!dir || (dir.values || []).length < 2) return [];
+  var h = searchHeaderMap_(dir.values[0]);
+  var byId = {};
+  var order = [];
+  for (var r = 1; r < dir.values.length; r++) {
+    var row = dir.values[r];
+    var cell = function (name) { return searchCellToString_(row[h[name]]).trim(); };
+    var id = cell('Student ID (System)');
+    if (!id) continue;
+    var p = byId[id];
+    if (!p) {
+      p = byId[id] = {
+        id: id,
+        name: cell('LastName FirstName'),
+        grade: cell('Grade Level'),
+        homeroom: cell('Homeroom'),
+        homeroomTeacher: cell('Homeroom Teacher'),
+        status: cell('Status'),
+        email: cell('Email'),
+        gender: cell('Gender'),
+        locker: cell('Locker'), // appended to the directory contract 2026-09-06; '' on old exports
+        // appended 2026-10-09 (FACTS homeschool merge): 'Y' when FACTS files the student as
+        // homeschool. Grade Level stays a plain grade; false on old exports without the column.
+        homeschool: cell('Homeschool').toUpperCase() === 'Y',
+        guardians: []
+      };
+      order.push(p);
+    }
+    var gName = cell('LastName FirstName 1');
+    var gEmails = [cell('Email 1'), cell('Email2')].filter(function (e) { return e; });
+    if (gName || gEmails.length) p.guardians.push({ name: gName, emails: gEmails });
+  }
+  order.sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
+  return order;
+}
+
+/**
+ * Teachers from the Teachers tab (name format "Last, First" — same string the
+ * schedules tab uses, so classes can be matched to a teacher by name).
+ */
+function buildTeachers(tabs) {
+  var tt = searchTabByName_(tabs, [TEACHERS_TAB_NAME]);
+  if (!tt || (tt.values || []).length < 2) return [];
+  var h = searchHeaderMap_(tt.values[0]);
+  var out = [];
+  for (var r = 1; r < tt.values.length; r++) {
+    var row = tt.values[r];
+    var cell = function (name) { return searchCellToString_(row[h[name]]).trim(); };
+    if (!cell('Teacher')) continue;
+    out.push({
+      id: cell('Staff ID'),
+      name: cell('Teacher'),
+      active: cell('Active'),
+      level: cell('Level'),
+      department: cell('Department'),
+      grades: cell('Grades'),
+      core: cell('Core'),
+      specials: cell('Specials'),
+      fineArts: cell('Fine-Arts Electives'),
+      athletics: cell('Athletics'),
+      homerooms: cell('Homerooms'),
+      elc: cell('ELC')
+    });
+  }
+  return out;
+}
+
+/* ---------- grade-word normalization ----------
+   Real gradeLevel values in the export are zero-padded: 01..12, K4, K5.
+   Staff type "7", "7th", "seventh", "seventh grade" — all must hit grade 07. */
+
+var SEARCH_GRADE_WORDS = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6,
+  seventh: 7, eighth: 8, ninth: 9, tenth: 10, eleventh: 11, twelfth: 12 };
+
+/** @return {Array<string>} canonical grade keys a token could mean ('07', 'K5', …), [] if none. */
+function searchGradeKeys_(t) {
+  if (t === 'k' || t === 'kindergarten' || t === 'kinder') return ['K4', 'K5'];
+  if (/^k[45]$/.test(t)) return [t.toUpperCase()];
+  var n = null;
+  var m = t.match(/^(\d{1,2})(?:st|nd|rd|th)?$/);
+  if (m) n = Number(m[1]);
+  else if (SEARCH_GRADE_WORDS[t]) n = SEARCH_GRADE_WORDS[t];
+  if (n === null || n < 1 || n > 12) return [];
+  return [(n < 10 ? '0' : '') + n];
+}
+
+/** Display form of a grade key: '07' → '7', 'K5' stays. */
+function searchGradeLabel_(g) {
+  return String(g || '').replace(/^0/, '');
+}
+
+function searchGradeSortVal_(g) {
+  if (g === 'K4') return -2;
+  if (g === 'K5') return -1;
+  return Number(g) || 99;
+}
+
+/** What a person can be FOUND by: their identity fields + guardians. Not status/gender. */
+function personBlob_(p) {
+  var bits = [p.id, p.name, p.grade, p.homeroom, p.homeroomTeacher, p.email];
+  p.guardians.forEach(function (g) { bits.push(g.name); bits.push(g.emails.join(' ')); });
+  return bits.join(' | ').toLowerCase();
+}
+
+/** Edit-distance budget for a fuzzy token, scaled by its length (0 = no fuzzing). */
+function searchFuzzBudget_(token) {
+  if (token.length < 3 || !/^[a-z'-]+$/.test(token)) return 0; // IDs/emails: exact only
+  return token.length <= 4 ? 1 : token.length <= 7 ? 2 : 3;
+}
+
+/**
+ * Group the schedules tab into classes, keyed by class code + teacher (two sections
+ * of the same course under different teachers stay separate). A class's GRADES come
+ * from its enrolled students — real course titles often carry no grade at all
+ * ("Concert Band - Junior High"), so "7th band" must match via the roster.
+ * @return {Array<{key,code,description,category,teacher,grades:Object,
+ *                 quarters:Object, students:Array<{id,name,grade,quarters}>}>}
+ */
+function buildClasses(tabs) {
+  var sched = searchTabByName_(tabs, [SCHEDULES_TAB_NAME]);
+  if (!sched || (sched.values || []).length < 2) return [];
+  var h = searchHeaderMap_(sched.values[0]);
+  var byKey = {};
+  var order = [];
+  for (var r = 1; r < sched.values.length; r++) {
+    var row = sched.values[r];
+    var cell = function (name) { return h[name] === undefined ? '' : searchCellToString_(row[h[name]]).trim(); };
+    var code = cell('Class Code');
+    if (!code) continue;
+    var teacher = cell('Teacher');
+    var classId = cell('Class ID');
+    var key = classKey_(classId, code, teacher);
+    var c = byKey[key];
+    if (!c) {
+      c = byKey[key] = {
+        key: key,
+        classId: classId,
+        code: code,
+        description: cell('Class Description'),
+        category: cell('Category'),
+        teacher: teacher,
+        period: cell('Period'),
+        room: cell('Room'),
+        pattern: cell('Pattern'),
+        grades: {},
+        quarters: {},
+        students: []
+      };
+      order.push(c);
+    }
+    var grade = cell('Grade');
+    if (grade) c.grades[grade] = true;
+    var qtr = cell('Quarters');
+    if (qtr) c.quarters[qtr] = true;
+    c.students.push({ id: cell('Student ID'), name: cell('Student Name'), grade: grade, quarters: qtr });
+  }
+  order.forEach(function (c) {
+    c.students.sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
+  });
+  return order;
+}
+
+/** Sorted display label for a class's grade set: {"07","08"} -> '7, 8'. */
+function classGradesLabel_(gradesObj) {
+  return Object.keys(gradesObj)
+    .sort(function (a, b) { return searchGradeSortVal_(a) - searchGradeSortVal_(b); })
+    .map(searchGradeLabel_)
+    .join(', ');
+}
+
+/**
+ * Person search with built-in fuzzy name matching: every token (AND) must match the
+ * person either exactly (case-insensitive substring of their blob) or as a CLOSE
+ * SPELLING of one of their name words (edit distance with cheap transpositions) —
+ * so "johnathon" lists every Jonathon/Jonathan/Johnathan. Exact matches rank first;
+ * close-spelling matches carry close:true.
+ * @return {{query,tokens,total,truncated,hasClose:boolean,
+ *           people:Array<{id,name,grade,homeroom,homeroomTeacher,close:boolean}>}}
+ */
+function searchPeople(tabs, query, opts) {
+  opts = opts || {};
+  var cap = opts.maxPeople || SEARCH_MAX_PEOPLE;
+  // opts.today ('YYYY-MM-DD') switches on today's absent/late badge in the result list;
+  // opts.presence adds the signed-out pill, so "not in the building" is visible before you tap
+  var attendance = opts.today === undefined ? {} : buildAttendance(tabs, opts.today);
+  var presence = opts.presence || {};
+  var tokens = String(query || '').toLowerCase().split(/\s+/).filter(function (t) { return t; });
+  var out = { query: String(query || ''), tokens: tokens, total: 0, truncated: false, hasClose: false, people: [] };
+  if (!tokens.length) return out;
+
+  var people = buildPeople(tabs);
+
+  // per token: the grades it could name ("7th"/"seventh" → 07) — used for students AND classes
+  var gradeKeys = tokens.map(searchGradeKeys_);
+
+  // vocabulary of STUDENT name words only — fuzzy spelling applies to the student's own
+  // first/last name, never guardians (a parent named Jonathan must not make his kid a
+  // "close match" for johnathon; that read as random names in the list)
+  var vocab = {};
+  people.forEach(function (p) {
+    p.name.split(/[\s,]+/).forEach(function (w) {
+      if (w.length >= 2) vocab[w.toLowerCase()] = true;
+    });
+  });
+  var vocabWords = Object.keys(vocab);
+
+  // per token: the set of real name words it's a close spelling of
+  var fuzzySets = tokens.map(function (t) {
+    var budget = searchFuzzBudget_(t);
+    var set = {};
+    if (budget) {
+      vocabWords.forEach(function (w) {
+        if (Math.abs(w.length - t.length) > budget) return;
+        if (searchEditDistance_(t, w) <= budget) set[w] = true;
+      });
+    }
+    return set;
+  });
+
+  var matches = [];
+  people.forEach(function (p) {
+    var own = [p.id, p.name, 'grade ' + p.grade, p.homeroom, p.homeroomTeacher, p.email]
+      .join(' | ').toLowerCase(); // 'grade' literal so "seventh grade" matches 07 students
+    var studentWords = p.name.toLowerCase().split(/[\s,]+/);
+    var exactCount = 0;
+    var via = null;     // guardian whose name/email carried the match (shown in the list)
+    var fw = {};        // name words matched by close spelling (yellow-highlighted in the UI)
+    var ok = tokens.every(function (t, i) {
+      if (own.indexOf(t) !== -1) { exactCount++; return true; }
+      if (gradeKeys[i].indexOf(p.grade) !== -1) { exactCount++; return true; } // "seventh" → grade 07
+      if (p.homeschool && SEARCH_HOMESCHOOL_TOKEN.test(t)) { exactCount++; return true; } // "homeschool 7"
+      for (var k = 0; k < p.guardians.length; k++) {
+        var g = p.guardians[k];
+        if ((g.name + ' ' + g.emails.join(' ')).toLowerCase().indexOf(t) !== -1) {
+          exactCount++;
+          if (!via) via = g.name;
+          return true;
+        }
+      }
+      var hits = studentWords.filter(function (w) { return fuzzySets[i][w]; });
+      hits.forEach(function (w) { fw[w] = true; });
+      return hits.length > 0;
+    });
+    if (!ok) return;
+    var nameLower = p.name.toLowerCase();
+    var nameHits = tokens.filter(function (t) { return nameLower.indexOf(t) !== -1; }).length;
+    matches.push({ p: p, allExact: exactCount === tokens.length, nameHits: nameHits, via: via,
+                   fuzzyWords: Object.keys(fw) });
+  });
+  matches.sort(function (a, b) {
+    return (b.allExact - a.allExact) || (b.nameHits - a.nameHits) ||
+           (a.p.name < b.p.name ? -1 : a.p.name > b.p.name ? 1 : 0);
+  });
+
+  out.total = matches.length;
+  out.truncated = matches.length > cap;
+  out.people = matches.slice(0, cap).map(function (m) {
+    return { id: m.p.id, name: m.p.name, grade: m.p.grade, homeroom: m.p.homeroom,
+             homeroomTeacher: m.p.homeroomTeacher, homeschool: m.p.homeschool,
+             close: !m.allExact, via: m.via,
+             fuzzyWords: m.fuzzyWords,
+             attendance: attendance[m.p.id] || null, // absent/late shows in the list itself
+             status: studentStatus(attendance[m.p.id], presence[m.p.id]),
+             planned: plannedPickupPending(presence[m.p.id]) ? plannedPickupLabel(presence[m.p.id]) : '' };
+  });
+
+  // teachers: same exact-or-fuzzy-name matching against the Teachers tab
+  var teachers = buildTeachers(tabs);
+  var tVocab = {};
+  teachers.forEach(function (t) {
+    t.name.split(/[\s,]+/).forEach(function (w) {
+      if (w.length >= 2) tVocab[w.toLowerCase()] = true;
+    });
+  });
+  var tVocabWords = Object.keys(tVocab);
+  var tFuzzySets = tokens.map(function (t) {
+    var budget = searchFuzzBudget_(t);
+    var set = {};
+    if (budget) {
+      tVocabWords.forEach(function (w) {
+        if (Math.abs(w.length - t.length) > budget) return;
+        if (searchEditDistance_(t, w) <= budget) set[w] = true;
+      });
+    }
+    return set;
+  });
+  var tMatches = [];
+  teachers.forEach(function (t) {
+    if (t.active === 'N') return; // staff request: never list inactive teachers
+    var blob = [t.id, t.name, t.department, t.level, t.grades, t.homerooms]
+      .join(' | ').toLowerCase();
+    var words = t.name.toLowerCase().split(/[\s,]+/);
+    var exactCount = 0;
+    var fw = {};
+    var ok = tokens.every(function (tok, i) {
+      if (blob.indexOf(tok) !== -1) { exactCount++; return true; }
+      var hits = words.filter(function (w) { return tFuzzySets[i][w]; });
+      hits.forEach(function (w) { fw[w] = true; });
+      return hits.length > 0;
+    });
+    if (!ok) return;
+    var nameLower = t.name.toLowerCase();
+    var nameHits = tokens.filter(function (tok) { return nameLower.indexOf(tok) !== -1; }).length;
+    tMatches.push({ t: t, allExact: exactCount === tokens.length, nameHits: nameHits,
+                    fuzzyWords: Object.keys(fw) });
+  });
+  tMatches.sort(function (a, b) {
+    return (b.allExact - a.allExact) || (b.nameHits - a.nameHits) ||
+           (a.t.name < b.t.name ? -1 : a.t.name > b.t.name ? 1 : 0);
+  });
+  out.teachers = tMatches.slice(0, SEARCH_MAX_TEACHERS).map(function (m) {
+    return { id: m.t.id, name: m.t.name, department: m.t.department, level: m.t.level,
+             grades: m.t.grades, close: !m.allExact, fuzzyWords: m.fuzzyWords };
+  });
+
+  // classes: token must hit the class blob (title/code/category/teacher) OR name a grade
+  // with enrolled students ("7th band" → title has band, roster has 07 kids)
+  var classes = buildClasses(tabs);
+  var cMatches = [];
+  classes.forEach(function (c) {
+    var gradesLabel = classGradesLabel_(c.grades);
+    var blob = [c.code, c.description, c.category, c.teacher, 'grade ' + gradesLabel]
+      .join(' | ').toLowerCase();
+    var descLower = c.description.toLowerCase();
+    var descHits = 0;
+    var ok = tokens.every(function (tok, i) {
+      if (blob.indexOf(tok) !== -1) {
+        if (descLower.indexOf(tok) !== -1) descHits++;
+        return true;
+      }
+      return gradeKeys[i].some(function (g) { return c.grades[g]; });
+    });
+    if (!ok) return;
+    cMatches.push({ c: c, descHits: descHits, gradesLabel: gradesLabel });
+  });
+  cMatches.sort(function (a, b) {
+    return (b.descHits - a.descHits) || (b.c.students.length - a.c.students.length) ||
+           (a.c.description < b.c.description ? -1 : a.c.description > b.c.description ? 1 : 0);
+  });
+  out.classesTotal = cMatches.length;
+  out.classes = cMatches.slice(0, SEARCH_MAX_CLASSES).map(function (m) {
+    return { key: m.c.key, code: m.c.code, description: m.c.description,
+             category: m.c.category, teacher: m.c.teacher, grades: m.gradesLabel,
+             students: m.c.students.length };
+  });
+
+  out.hasClose = out.people.concat(out.teachers).some(function (x) { return x.close; });
+  return out;
+}
+
+/**
+ * One class's full record: instructor(s) resolved against the Teachers tab (tappable
+ * when found there), class info, then the roster joined to the directory so every
+ * student row carries grade + homeroom + homeroom teacher.
+ * @return {?{profile:Object, instructors:Array, students:Array}} null if key unknown.
+ */
+function classDetail(tabs, key) {
+  var classes = buildClasses(tabs);
+  var c = null;
+  for (var i = 0; i < classes.length; i++) if (classes[i].key === String(key)) { c = classes[i]; break; }
+  if (!c) return null;
+
+  var peopleById = {};
+  buildPeople(tabs).forEach(function (p) { peopleById[p.id] = p; });
+  var teachersByName = {};
+  buildTeachers(tabs).forEach(function (t) { teachersByName[t.name] = t; });
+
+  // export writes co-taught classes as "Last, First / Last, First"
+  var instructors = c.teacher.split(' / ').map(function (n) { return n.trim(); })
+    .filter(function (n) { return n; })
+    .map(function (n) {
+      var t = teachersByName[n];
+      return t ? { id: t.id, name: t.name, department: t.department, level: t.level, grades: t.grades }
+               : { id: null, name: n };
+    });
+
+  return {
+    profile: {
+      key: c.key, code: c.code, classId: c.classId, description: c.description,
+      category: c.category, teacher: c.teacher, grades: classGradesLabel_(c.grades),
+      period: c.period, room: c.room,
+      quarters: Object.keys(c.quarters).sort().join(' / '), students: c.students.length
+    },
+    instructors: instructors,
+    students: c.students.map(function (s) {
+      var p = peopleById[s.id];
+      return { id: s.id, name: p ? p.name : s.name, grade: s.grade,
+               homeroom: p ? p.homeroom : '', homeroomTeacher: p ? p.homeroomTeacher : '',
+               quarters: s.quarters };
+    })
+  };
+}
+
+/**
+ * One teacher's full record: Teachers-tab profile + the classes they teach
+ * (grouped from the schedules tab by matching the teacher's name, with student counts).
+ * @return {?{profile:Object, classes:Array}} null if id unknown.
+ */
+function teacherDetail(tabs, id) {
+  var teachers = buildTeachers(tabs);
+  var t = null;
+  for (var i = 0; i < teachers.length; i++) if (teachers[i].id === String(id)) { t = teachers[i]; break; }
+  if (!t) return null;
+
+  var byCode = {};
+  var order = [];
+  var sched = searchTabByName_(tabs, [SCHEDULES_TAB_NAME]);
+  if (sched && (sched.values || []).length > 1) {
+    var h = searchHeaderMap_(sched.values[0]);
+    for (var r = 1; r < sched.values.length; r++) {
+      var row = sched.values[r];
+      if (searchCellToString_(row[h['Teacher']]).indexOf(t.name) === -1) continue;
+      var code = searchCellToString_(row[h['Class Code']]);
+      var cid = h['Class ID'] === undefined ? '' : searchCellToString_(row[h['Class ID']]).trim();
+      var code2 = cid || code; // group per SECTION when the export carries Class ID
+      var c = byCode[code2];
+      if (!c) {
+        c = byCode[code2] = {
+          code: code,
+          key: classKey_(cid, code, searchCellToString_(row[h['Teacher']])), // opens classDetail
+          description: searchCellToString_(row[h['Class Description']]),
+          category: searchCellToString_(row[h['Category']]),
+          period: h['Period'] === undefined ? '' : searchCellToString_(row[h['Period']]).trim(),
+          room: h['Room'] === undefined ? '' : searchCellToString_(row[h['Room']]).trim(),
+          // The join key into `Period Times`. Without it a teacher's classes carry no clock
+          // time, so annotateSchedule can't tell which one they are teaching RIGHT NOW —
+          // which is the whole point of showing a teacher's schedule mid-day.
+          pattern: h['Pattern'] === undefined ? '' : searchCellToString_(row[h['Pattern']]).trim(),
+          quarters: {},
+          students: 0
+        };
+        order.push(c);
+      }
+      c.students++;
+      var qtr = searchCellToString_(row[h['Quarters']]).trim();
+      if (qtr) c.quarters[qtr] = true; // distinct enrollment patterns, e.g. "Q1,2,3,4" vs "Q3"
+    }
+  }
+  return {
+    profile: t,
+    classes: order.map(function (c) {
+      return { code: c.code, key: c.key, description: c.description, category: c.category,
+               period: c.period, room: c.room, pattern: c.pattern,
+               quarters: Object.keys(c.quarters).sort().join(' / '), students: c.students };
+    })
+  };
+}
+
+/**
+ * Today's attendance exceptions from the `Attendance Today` tab, indexed by student id.
+ * Only students who are NOT present appear — the producer omits present rows entirely.
+ *
+ * `today` guards against a stale tab: the producer stamps each row with the date it pulled,
+ * so if the 15-minute job stops running, yesterday's absences are ignored rather than
+ * reported as today's. Pass '' to accept whatever the tab holds (used by tests).
+ *
+ * `On Campus` / `Arrived At` (appended by the producer 2026-10-12) are read by header NAME, so a
+ * tab written before them yields onCampus false / arrivedAt '' and nothing downstream changes.
+ *
+ * @return {Object} studentId -> {status, detail, code, excused, reason, date, onCampus, arrivedAt}
+ */
+function buildAttendance(tabs, today) {
+  var t = searchTabByName_(tabs, [ATTENDANCE_TAB_NAME]);
+  var out = {};
+  if (!t || (t.values || []).length < 2) return out;
+  var h = searchHeaderMap_(t.values[0]);
+  for (var r = 1; r < t.values.length; r++) {
+    var row = t.values[r];
+    var cell = function (n) { return h[n] === undefined ? '' : searchCellToString_(row[h[n]]).trim(); };
+    var sid = cell('Student ID');
+    if (!sid) continue;
+    var date = cell('Date');
+    if (today && date && date.slice(0, 10) !== String(today).slice(0, 10)) continue; // stale
+    out[sid] = {
+      status: cell('Status'), detail: cell('Detail'), code: cell('Code'),
+      excused: cell('Excused'), reason: cell('Reason'), date: date,
+      onCampus: /^y/i.test(cell('On Campus')), arrivedAt: cell('Arrived At')
+    };
+  }
+  return out;
+}
+
+/**
+ * Drop reference rows for students who are not in this export.
+ *
+ * `PickupContacts` is produced with NO enrolment filter — 5,564 rows covering 1,456 students
+ * against 655 enrolled (measured 2026-09-06) — because campus-sign-in-out-system consumes that
+ * same tab and may want the wider set. Roughly 800 of those students have left the school, and
+ * without this every staff browser would receive withdrawn and graduated families' phone
+ * numbers. Pruning HERE fixes it for this app without changing a tab another project depends on.
+ *
+ * Emergency Contacts needs no pruning: its producer already restricts to enrolled students.
+ *
+ * @return {Array} the same tab list, with pruned copies substituted (input is not mutated)
+ */
+function pruneToEnrolled(tabs) {
+  var dir = searchTabByName_(tabs, DIRECTORY_TAB_NAMES);
+  if (!dir || (dir.values || []).length < 2) return tabs;
+  var enrolled = {};
+  for (var r = 1; r < dir.values.length; r++) {
+    var id = searchCellToString_(dir.values[r][0]).trim();
+    if (id) enrolled[id] = true;
+  }
+  return (tabs || []).map(function (t) {
+    if (t.name !== PICKUP_TAB_NAME || (t.values || []).length < 2) return t;
+    var h = searchHeaderMap_(t.values[0]);
+    var col = h['studentId'] !== undefined ? h['studentId'] : h['Student ID'];
+    if (col === undefined) return t;
+    var kept = [t.values[0]];
+    for (var i = 1; i < t.values.length; i++) {
+      if (enrolled[searchCellToString_(t.values[i][col]).trim()]) kept.push(t.values[i]);
+    }
+    return { name: t.name, values: kept };
+  });
+}
+
+/**
+ * Who may COLLECT a child, from the `PickupContacts` tab. Distinct from both the directory's
+ * guardians (who the parents are) and the emergency list (who to call). Already produced into
+ * the staging sheet by facts-api-sync — this app simply had never loaded it.
+ *
+ * NEVER surface a pickup id: Campus Presence tiers `PickupContactID` as SYSTEM, i.e. custody
+ * adjacent and raw-sheet-only. Names and numbers only.
+ *
+ * @return {Object} studentId -> [{name, relationship, cell, home, work, email}]
+ */
+function buildPickupContacts(tabs) {
+  var t = searchTabByName_(tabs, [PICKUP_TAB_NAME]);
+  var out = {};
+  if (!t || (t.values || []).length < 2) return out;
+  var h = searchHeaderMap_(t.values[0]);
+  for (var r = 1; r < t.values.length; r++) {
+    var row = t.values[r];
+    var cell = function (n) { return h[n] === undefined ? '' : searchCellToString_(row[h[n]]).trim(); };
+    var sid = cell('studentId') || cell('Student ID');
+    if (!sid) continue;
+    var name = [cell('firstName') || cell('First Name'), cell('lastName') || cell('Last Name')]
+      .filter(String).join(' ').trim();
+    if (!name) continue;
+    (out[sid] = out[sid] || []).push({
+      name: name,
+      relationship: cell('relationship') || cell('Relationship'),
+      cell: cell('cellPhone') || cell('Cell Phone'),
+      home: cell('homePhone') || cell('Home Phone'),
+      work: cell('workPhone') || cell('Work Phone'),
+      email: cell('email') || cell('Email')
+    });
+  }
+  return out;
+}
+
+/**
+ * How a student gets home, from the dismissal `Roster` tab (facts-api-sync/Transportation.gs,
+ * rebuilt 04:00). Parsed by header NAME — that producer notes its column order was only ever
+ * safe to reorder "because no consumer exists yet", and this app is now the second one.
+ *
+ * `Source === 'residual-default'` means Car was ASSUMED, not recorded; the UI must say so
+ * rather than present a guess as fact. `Building` (physical) is not `Pickup` (where the parent
+ * goes) — they are separate columns for a reason.
+ *
+ * @return {Object} studentId -> {type, routeCode, routeName, vehicle, split, building, pickup,
+ *                                pickupBasis, walkTo, familyId, assumed, note}
+ */
+function buildTransportation(tabs) {
+  var t = searchTabByName_(tabs, [ROSTER_TAB_NAME]);
+  var out = {};
+  if (!t || (t.values || []).length < 2) return out;
+  var h = searchHeaderMap_(t.values[0]);
+  for (var r = 1; r < t.values.length; r++) {
+    var row = t.values[r];
+    var cell = function (n) { return h[n] === undefined ? '' : searchCellToString_(row[h[n]]).trim(); };
+    var sid = cell('Student ID');
+    if (!sid) continue;
+    var entry = {
+      type: cell('Type'), routeCode: cell('Route Code'), routeName: cell('Route Name'),
+      vehicle: cell('Vehicle'), split: cell('Split'), building: cell('Building'),
+      pickup: cell('Pickup'), pickupBasis: cell('Pickup Basis'), walkTo: cell('Walk To'),
+      familyId: cell('Family ID'), note: cell('Note'),
+      assumed: /residual/i.test(cell('Source'))
+    };
+    // Split-custody students legitimately ride BOTH routes — keep every row, don't pick one.
+    if (out[sid]) {
+      out[sid].extra = (out[sid].extra || []).concat([entry]);
+    } else {
+      out[sid] = entry;
+    }
+  }
+  return out;
+}
+
+/**
+ * Siblings, from the roster's `Family ID` — authoritative in FACTS, unlike matching guardian
+ * emails, which splits families that don't share an address.
+ * @return {Object} studentId -> [{id, name}] (never includes the student themselves)
+ */
+function buildSiblings(tabs) {
+  var t = searchTabByName_(tabs, [ROSTER_TAB_NAME]);
+  var out = {};
+  if (!t || (t.values || []).length < 2) return out;
+  var h = searchHeaderMap_(t.values[0]);
+  if (h['Family ID'] === undefined) return out;
+  var byFamily = {}, nameById = {};
+  for (var r = 1; r < t.values.length; r++) {
+    var row = t.values[r];
+    var cell = function (n) { return h[n] === undefined ? '' : searchCellToString_(row[h[n]]).trim(); };
+    var sid = cell('Student ID'), fam = cell('Family ID');
+    if (!sid || !fam) continue;
+    nameById[sid] = cell('Student Name');
+    (byFamily[fam] = byFamily[fam] || {})[sid] = true; // dedupe: split-custody rows repeat a student
+  }
+  Object.keys(byFamily).forEach(function (fam) {
+    var ids = Object.keys(byFamily[fam]);
+    if (ids.length < 2) return;
+    ids.forEach(function (sid) {
+      out[sid] = ids.filter(function (o) { return o !== sid; })
+        .map(function (o) { return { id: o, name: nameById[o] || o }; })
+        .sort(function (a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
+    });
+  });
+  return out;
+}
+
+/**
+ * Today's sign-in/out, folded from Campus Presence `EVENTS` rows — STATUS AND TIME ONLY.
+ *
+ * Campus Presence tiers GuardianName / Relationship / Reason / PickupMatch as OFFICE, and this
+ * app is open to the whole staff OU, so none of those are carried out of this function
+ * (Josh, 2026-09-06). Mirrors dsBuildSignedOut in FACTS/transportation/Dismissal.gs, which is
+ * already tested against Campus Presence's real schema — including the rule that matters most:
+ * a `PickupMatch === 'mismatch'` early-out is an OPEN FLAG, not a sign-out, and must never
+ * remove a child.
+ *
+ * @return {Object} studentId -> {out, back, late}  ('' when that thing didn't happen)
+ */
+function buildPresence(values, todayKey) {
+  var out = {};
+  if (!values || values.length < 2) return out;
+  var h = searchHeaderMap_(values[0]);
+  var get = function (row, name) {
+    var i = h[name];
+    return i === undefined ? '' : searchCellToString_(row[i]).trim();
+  };
+  var rec0 = function (sid) {
+    return out[sid] || (out[sid] = { out: '', back: '', late: '', planned: false, plannedAt: '' });
+  };
+  var plans = {};
+  for (var r = 1; r < values.length; r++) {
+    var row = values[r];
+    if (todayKey && get(row, 'Date').slice(0, 10) !== String(todayKey).slice(0, 10)) continue;
+    var sid = get(row, 'PersonKey');
+    if (!sid) continue;
+    var type = get(row, 'Type');
+    var hhmm = get(row, 'Timestamp').slice(11, 16);
+    // A PLANNED early pickup (the office took a parent's call). Skipped once the office cancels
+    // it; the most recent plan wins (Campus Presence logic/planned.js forStudent). Unlike the
+    // board, a plan is KEPT after the child signs out (Josh, 2026-10-14): a teacher should see
+    // both what was planned and what happened. A plan is NOT a departure: `out` still comes only
+    // from a real sign-out. Time only: Reason is OFFICE tier and never leaves this fold.
+    if (type === 'dismissal_planned') {
+      if (get(row, 'FlagStatus').toLowerCase() === 'cancelled') continue;
+      var ts = get(row, 'Timestamp');
+      if (!plans[sid] || ts >= plans[sid].ts) plans[sid] = { ts: ts, at: get(row, 'ExpectedBack').slice(0, 5) };
+      continue;
+    }
+    if (type === 'pickup_flag') continue;
+    var rec = rec0(sid);
+    if (type === 'student_early_out') {
+      if (get(row, 'PickupMatch') === 'mismatch') continue; // an open flag, NOT a departure
+      rec.out = hhmm;
+      rec.back = '';                       // a later return clears it again
+    } else if (type === 'student_return_in') {
+      if (rec.out) rec.back = hhmm;
+    } else if (type === 'student_late_in') {
+      rec.late = hhmm;
+    }
+  }
+  Object.keys(plans).forEach(function (sid) {
+    var rec = rec0(sid);
+    rec.planned = true;
+    rec.plannedAt = /^\d{1,2}:\d{2}$/.test(plans[sid].at) ? plans[sid].at : '';
+  });
+  return out;
+}
+
+/**
+ * Row offsets (0-based within `pairs`) of TODAY's planned pickups, from the EVENTS Date and Type
+ * columns read whole. A plan booked days ahead is written when it is TAKEN but dated for the day it
+ * applies (Campus Presence, 2026-09-28), so it can sit far above the recent tail this app reads.
+ * Same approach as the board's gwPlansAfter_: scan two narrow columns, fetch only the hits.
+ * @param {Array<Array>} pairs rows as read from the sheet; dateCol/typeCol index into each row
+ */
+function plannedRowOffsets(pairs, dateCol, typeCol, todayKey) {
+  var out = [];
+  for (var i = 0; i < (pairs || []).length; i++) {
+    if (searchCellToString_(pairs[i][typeCol]).trim() !== 'dismissal_planned') continue;
+    if (searchCellToString_(pairs[i][dateCol]).slice(0, 10) !== String(todayKey).slice(0, 10)) continue;
+    out.push(i);
+  }
+  return out;
+}
+
+/**
+ * The plan AND what has happened, in one line (Josh, 2026-10-14):
+ *   "Early pickup planned · 2:45 PM"                                   still to come
+ *   "Early pickup planned · 2:45 PM · signed out 2:41 PM"              gone
+ *   "Early pickup planned · 2:45 PM · signed out 2:41 PM, back 3:05 PM" gone and returned
+ * '' when nothing is planned.
+ */
+function plannedPickupLabel(presence) {
+  var p = presence || {};
+  if (!p.planned) return '';
+  var s = 'Early pickup planned · ' + (p.plannedAt ? searchTimeLabel_(p.plannedAt + ':00') : 'time not given');
+  if (p.out) {
+    s += ' · signed out ' + searchTimeLabel_(p.out + ':00') + (p.back ? ', back ' + searchTimeLabel_(p.back + ':00') : '');
+  }
+  return s;
+}
+
+/** The plan is still to come (planned, not yet signed out): what the list's PICKUP pill shows. */
+function plannedPickupPending(presence) {
+  var p = presence || {};
+  return !!p.planned && !p.out;
+}
+
+/**
+ * How today's early leaving touches ONE class (Josh, 2026-10-14):
+ *   'missed'  the child HAS signed out: the class runs past the sign-out (and, if they came
+ *             back, began before the return). Solid dot. Any sign-out, planned or not.
+ *   'planned' still to come: the class runs past the planned pickup. Hollow ring.
+ *   ''        untouched.
+ * Same END-of-class rule as isMissedForGame (still running = cut short, starts later =
+ * missed). Untimed classes (K4-6th have no FACTS period times) resolve no end, so they are
+ * never marked rather than guessed.
+ */
+function classPickupMark(c, presence) {
+  var p = presence || {};
+  if (!c || !c.meetsToday) return '';
+  var end = searchTimeToMin_(c.end);
+  if (end < 0) return '';
+  if (p.out) {
+    var o = searchTimeToMin_(p.out);
+    var back = p.back ? searchTimeToMin_(p.back) : Infinity;
+    var begin = searchTimeToMin_(c.begin);
+    return (o >= 0 && end > o && (begin < 0 || begin < back)) ? 'missed' : '';
+  }
+  if (p.planned && p.plannedAt) return end > searchTimeToMin_(p.plannedAt) ? 'planned' : '';
+  return '';
+}
+
+/**
+ * One verdict for "is this child here?", from attendance + presence.
+ *
+ * Precedence copied from the dismissal board, where it is already tested: a sign-out beats a
+ * late arrival, and an override never suppresses an absence. Above all — AN UNKNOWN READS AS
+ * PRESENT. A child not waited for who is still here is far worse than one waited for who has
+ * gone home, so this never invents an absence.
+ *
+ * @return {?{state, label, detail}} null when there is nothing to say (i.e. present as normal)
+ */
+function studentStatus(attendance, presence) {
+  var p = presence || {};
+  if (p.out && !p.back) {
+    return { state: 'out', label: 'Not in building',
+             detail: 'signed out ' + searchTimeLabel_(p.out + ':00') };
+  }
+  if (attendance && attendance.status) {
+    var d = [];
+    // ON CAMPUS OUTRANKS AN ABSENT CODE (Josh, 2026-10-12): the kiosk saw this child sign in
+    // late and not leave, but FACTS holds an absent code (the 200-minute rule, or AE marked in
+    // homeroom before they walked in). The producer already writes Status 'Late' for these; an
+    // 'Absent' here too reads late, so a tab from an older producer can't contradict the kiosk.
+    // The FACTS code stays visible — it is the record, just not where the child is.
+    var hereDespiteAbsent = attendance.onCampus &&
+      /absent/i.test(attendance.status + ' ' + (attendance.detail || ''));
+    if (hereDespiteAbsent) {
+      var arrived = searchTimeLabel_(attendance.arrivedAt);
+      d.push((arrived ? 'signed in ' + arrived : 'on campus') +
+             ' (FACTS: ' + (attendance.detail || attendance.code || attendance.status) + ')');
+    } else if (attendance.detail && attendance.detail !== attendance.status) {
+      d.push(attendance.detail);
+    }
+    if (attendance.reason) d.push(attendance.reason);
+    if (p.out && p.back) {
+      d.push('signed out ' + searchTimeLabel_(p.out + ':00') +
+             ', returned ' + searchTimeLabel_(p.back + ':00'));
+    }
+    if (hereDespiteAbsent) return { state: 'late', label: 'Late', detail: d.join(' · ') };
+    return { state: /absent/i.test(attendance.status) ? 'absent'
+                  : /late/i.test(attendance.status) ? 'late' : 'left',
+             label: attendance.status, detail: d.join(' · ') };
+  }
+  if (p.out && p.back) {
+    return { state: 'back', label: 'Back in building',
+             detail: 'signed out ' + searchTimeLabel_(p.out + ':00') +
+                     ', returned ' + searchTimeLabel_(p.back + ':00') };
+  }
+  if (p.late) {
+    return { state: 'late', label: 'Late arrival',
+             detail: 'signed in ' + searchTimeLabel_(p.late + ':00') };
+  }
+  return null; // nothing recorded -> present, and we do not claim otherwise
+}
+
+/**
+ * Emergency call list from the `Emergency Contacts` tab, indexed by student id.
+ * A DIFFERENT list from the directory's guardians (who to call vs. who the parents are),
+ * and separate again from FACTS' pickup-authorisation list.
+ * @return {Object} studentId -> [{name, relationship, cell, home, work, email, note, order}]
+ */
+function buildEmergencyContacts(tabs) {
+  var t = searchTabByName_(tabs, [EMERGENCY_TAB_NAME]);
+  var out = {};
+  if (!t || (t.values || []).length < 2) return out;
+  var h = searchHeaderMap_(t.values[0]);
+  for (var r = 1; r < t.values.length; r++) {
+    var row = t.values[r];
+    var cell = function (n) { return h[n] === undefined ? '' : searchCellToString_(row[h[n]]).trim(); };
+    var sid = cell('Student ID');
+    if (!sid) continue;
+    (out[sid] = out[sid] || []).push({
+      order: cell('Order'), name: cell('Contact Name'), relationship: cell('Relationship'),
+      cell: cell('Cell Phone'), home: cell('Home Phone'), work: cell('Work Phone'),
+      email: cell('Email'), note: cell('Note')
+    });
+  }
+  return out;
+}
+
+/**
+ * One person's full record: directory profile + guardians + their schedule rows.
+ * @return {?{profile:Object, guardians:Array, classes:Array}} null if id unknown.
+ */
+function personDetail(tabs, id, today, presence) {
+  var people = buildPeople(tabs);
+  var p = null;
+  for (var i = 0; i < people.length; i++) if (people[i].id === String(id)) { p = people[i]; break; }
+  if (!p) return null;
+
+  var classes = [];
+  var sched = searchTabByName_(tabs, [SCHEDULES_TAB_NAME]);
+  if (sched && (sched.values || []).length > 1) {
+    var h = searchHeaderMap_(sched.values[0]);
+    for (var r = 1; r < sched.values.length; r++) {
+      var row = sched.values[r];
+      if (searchCellToString_(row[h['Student ID']]).trim() !== p.id) continue;
+      var cell = function (name) { return h[name] === undefined ? '' : searchCellToString_(row[h[name]]).trim(); };
+      var clCode = cell('Class Code');
+      var clTeacher = cell('Teacher');
+      var clId = cell('Class ID');
+      classes.push({
+        code: clCode,
+        classId: clId,
+        key: classKey_(clId, clCode, clTeacher), // opens classDetail
+        description: cell('Class Description'),
+        category: cell('Category'),
+        teacher: clTeacher,
+        quarters: cell('Quarters'),
+        period: cell('Period'),   // canonical, e.g. "Period 3" — blank for K4-6 (no periods in FACTS)
+        room: cell('Room'),
+        pattern: cell('Pattern'), // joins to the Period Times tab for today's clock time
+        activity: cell('Activity') === 'Y', // team/club: listed apart from academic periods
+        dept: cell('Course Dept')           // 'Athletics' distinguishes sports from other activities
+      });
+    }
+  }
+  return {
+    profile: { id: p.id, name: p.name, grade: p.grade, homeroom: p.homeroom,
+               homeroomTeacher: p.homeroomTeacher, status: p.status, email: p.email,
+               gender: p.gender, locker: p.locker, homeschool: p.homeschool },
+    guardians: p.guardians,
+    emergency: buildEmergencyContacts(tabs)[p.id] || [],
+    pickups: buildPickupContacts(tabs)[p.id] || [],
+    transportation: buildTransportation(tabs)[p.id] || null,
+    siblings: buildSiblings(tabs)[p.id] || [],
+    attendance: (today === undefined ? {} : buildAttendance(tabs, today))[p.id] || null,
+    presence: (presence && presence[p.id]) || null,
+    // teams/clubs are split out of the academic schedule (structural `activity` flag)
+    classes: classes.filter(function (c) { return !c.activity; }),
+    activities: classes.filter(function (c) { return c.activity; })
+  };
+}
+
+/* ====================================================================
+   PERIODS — "which class is this student in right now?"
+
+   facts-api-sync writes a `Period Times` tab: one row per (pattern, weekday)
+   carrying the TIME SLOT that pattern occupies that day plus its clock times.
+   The slot — not the period number — is the join key, which is what makes
+   HCS's reverse-order Friday work: pattern "Period 1" sits in the P1 slot
+   Mon-Thu and in the P8 slot (2:37pm) on Friday.
+
+   On a normal day the FACTS times are correct. On a delay/exam/custom day the
+   BELL schedule is authoritative, so today's bell times are matched onto the
+   same slots and win when present (Josh 2026-08-06: every day must bold).
+   ==================================================================== */
+
+/** "HH:MM[:SS]" -> minutes since midnight; -1 if unparseable. */
+function searchTimeToMin_(s) {
+  var m = /^(\d{1,2}):(\d{2})/.exec(String(s || ''));
+  return m ? (parseInt(m[1], 10) * 60 + parseInt(m[2], 10)) : -1;
+}
+
+/** "8:36 AM"-style display for an "HH:MM:SS" value ('' stays ''). */
+function searchTimeLabel_(s) {
+  var mins = searchTimeToMin_(s);
+  if (mins < 0) return '';
+  var h = Math.floor(mins / 60), m = mins % 60;
+  var ap = h >= 12 ? 'PM' : 'AM';
+  var h12 = h % 12; if (h12 === 0) h12 = 12;
+  return h12 + ':' + ('0' + m).slice(-2) + ' ' + ap;
+}
+
+/**
+ * Index the `Period Times` tab.
+ * @return {{byPattern: Object, dayName: Object}}
+ *   byPattern[pattern][dayCol] = {slot, slotLabel, period, begin, end}
+ */
+function buildPeriodTimes(tabs) {
+  var pt = searchTabByName_(tabs, [PERIOD_TIMES_TAB]);
+  var out = { byPattern: {}, bySlot: {}, dayName: {} };
+  if (!pt || (pt.values || []).length < 2) return out;
+  var h = searchHeaderMap_(pt.values[0]);
+  for (var r = 1; r < pt.values.length; r++) {
+    var row = pt.values[r];
+    var cell = function (n) { return h[n] === undefined ? '' : searchCellToString_(row[h[n]]).trim(); };
+    var pattern = cell('Pattern'), day = cell('Day');
+    if (!pattern || !day) continue;
+    var entry = {
+      slot: cell('Slot'), slotLabel: cell('Slot Label'), period: cell('Period'),
+      begin: cell('Begin'), end: cell('End')
+    };
+    // Pattern 0 = a "slot row": a grid cell no pattern occupies (Homeroom, Lunch)
+    if (Number(pattern) === 0) {
+      (out.bySlot[entry.slotLabel] = out.bySlot[entry.slotLabel] || {})[day] = entry;
+    } else {
+      (out.byPattern[pattern] = out.byPattern[pattern] || {})[day] = entry;
+    }
+    out.dayName[day] = cell('Day Name');
+  }
+  return out;
+}
+
+/**
+ * Homeroom carries no FACTS pattern, but it does meet (08:28-08:33) and it's exactly where a
+ * student is first thing in the morning — so it resolves through the Homeroom SLOT instead.
+ */
+function isHomeroomClass_(c) {
+  return /homeroom/i.test(String((c && c.category) || '')) ||
+         /^HR-/i.test(String((c && c.code) || ''));
+}
+
+/**
+ * Today's bell periods -> { slotKey: {start, end, name} }, keyed to match FACTS slot
+ * labels. BellHub names periods "1st Period".."8th Period", "Homeroom", "Chapel", "Lunch".
+ */
+function bellSlotTimes(bellPeriods) {
+  var out = {};
+  (bellPeriods || []).forEach(function (p) {
+    var name = String((p && p.name) || '');
+    if (!p || !p.start) return;
+    var key = null;
+    var m = /(\d+)\s*(?:st|nd|rd|th)?\s*period/i.exec(name);
+    if (m) key = 'P' + Number(m[1]);
+    else if (/homeroom/i.test(name)) key = 'Homeroom';
+    else if (/lunch/i.test(name)) key = 'Lunch';
+    else if (/chapel/i.test(name)) key = 'Chapel';
+    if (key && !out[key]) out[key] = { start: p.start, end: p.end || '', name: name };
+  });
+  return out;
+}
+
+/**
+ * Bell time for a FACTS slot label. Handles the grade-banded labels the template uses
+ * ('P4 7-8' -> the bells' P4; 'Lunch 9-12' -> the bells' Lunch).
+ */
+function bellTimeForSlot_(bells, slotLabel) {
+  bells = bells || {};
+  var label = String(slotLabel || '');
+  if (!label) return null;
+  if (bells[label]) return bells[label];
+  var m = /^P\s*(\d+)/i.exec(label);
+  if (m && bells['P' + Number(m[1])]) return bells['P' + Number(m[1])];
+  if (/^lunch/i.test(label) && bells['Lunch']) return bells['Lunch'];
+  if (/^homeroom/i.test(label) && bells['Homeroom']) return bells['Homeroom'];
+  return null;
+}
+
+/**
+ * Does a grade-banded slot label apply to this student?
+ *
+ * HCS runs TWO lunches — "Lunch 7-8" at 10:57 and "Lunch 9-12" at 11:45 — and the same banding
+ * on P4/P5. Without this check a 9th grader at 11:00 would be told they are at lunch when they
+ * are actually in Period 4, because the 7-8 lunch is running at that moment for other students.
+ *
+ * An unbanded label ("Homeroom") applies to everyone. A banded label with a grade we cannot
+ * read as a number (K5, ELC) returns FALSE: saying nothing beats naming the wrong lunch.
+ */
+function slotAppliesToGrade_(slotLabel, grade) {
+  var band = /(\d{1,2})\s*-\s*(\d{1,2})\s*$/.exec(String(slotLabel || ''));
+  if (!band) return true;
+  var g = String(grade == null ? '' : grade).trim();
+  if (!/^\d{1,2}$/.test(g)) return false; // "K5"/"ELC"/blank — don't guess a band
+  return Number(g) >= Number(band[1]) && Number(g) <= Number(band[2]);
+}
+
+/** "Lunch 7-8" -> "Lunch". The band is implied by whose record you're looking at. */
+function blockDisplayName_(slotLabel) {
+  var s = String(slotLabel || '').replace(/\s*\d{1,2}\s*-\s*\d{1,2}\s*$/, '').trim();
+  return s || String(slotLabel || '');
+}
+
+/**
+ * Where the school day is RIGHT NOW for this student when no class of theirs is in session.
+ *
+ * Without this the schedule said "no class in session at this time", which at 11:50 reads like
+ * something is broken rather than "they're at lunch" (Josh, 2026-09-14). The non-teaching slots
+ * — Lunch, Homeroom — are already in the `Period Times` grid as Pattern-0 slot rows, so the
+ * honest answer is sitting there; it just was never consulted.
+ *
+ * Bell times win over the FACTS grid per slot, exactly as annotateSchedule does, so a delay day
+ * names the block at its real time instead of the normal-day one.
+ *
+ * @param periodTimes buildPeriodTimes() output
+ * @param ctx   { dayCol:1..5 ('' = weekend), nowMin, bells }
+ * @param grade the student's `Grade Level` — decides WHICH lunch applies
+ * @return {?{state:string, label:string, begin:string, end:string}}
+ *   state: 'block'   — inside a named non-teaching block (label = "Lunch"/"Homeroom")
+ *          'between' — inside the school day but between blocks (passing time)
+ *          'before' / 'after' — outside the school day
+ *   null when the day has no slots at all (weekend, or no grid), so the caller can stay quiet.
+ */
+function schoolDayBlock(periodTimes, ctx, grade) {
+  ctx = ctx || {};
+  var day = String(ctx.dayCol || '');
+  var now = ctx.nowMin;
+  if (!day || now === null || now === undefined || now < 0) return null;
+
+  var bySlot = (periodTimes || {}).bySlot || {};
+  var byPattern = (periodTimes || {}).byPattern || {};
+  var bells = ctx.bells || {};
+  var dayStart = -1, dayEnd = -1, hit = null;
+
+  var consider = function (label, cell, teaching) {
+    if (!cell) return;
+    if (!slotAppliesToGrade_(label, grade)) return;
+    var b = bellTimeForSlot_(bells, label);
+    var begin = (b && b.start) || cell.begin;
+    var end = (b && b.end) || cell.end;
+    var bm = searchTimeToMin_(begin), em = searchTimeToMin_(end);
+    if (bm < 0 || em <= bm) return;
+    // The school day spans EVERY slot, teaching or not — that's what makes "before"/"after"
+    // distinguishable from "between classes".
+    if (dayStart < 0 || bm < dayStart) dayStart = bm;
+    if (em > dayEnd) dayEnd = em;
+    if (teaching) return;                       // periods are named by the class, not here
+    if (now < bm || now >= em) return;          // end is exclusive, as everywhere else here
+    if (!hit || bm > searchTimeToMin_(hit.begin)) {
+      hit = { state: 'block', label: blockDisplayName_(label), begin: begin, end: end };
+    }
+  };
+
+  Object.keys(bySlot).forEach(function (label) {
+    consider(label, bySlot[label][day], /^P\s*\d/i.test(label));
+  });
+  // Patterned (teaching) slots only widen the day's span; a student's own class already names
+  // itself when it's in session.
+  Object.keys(byPattern).forEach(function (p) {
+    var cell = byPattern[p][day];
+    if (cell) consider(cell.slotLabel, cell, true);
+  });
+
+  if (hit) return hit;
+  if (dayStart < 0) return null;
+  if (now < dayStart) return { state: 'before', label: '', begin: '', end: '' };
+  if (now >= dayEnd) return { state: 'after', label: '', begin: '', end: '' };
+  return { state: 'between', label: '', begin: '', end: '' };
+}
+
+/**
+ * Annotate a student's classes with today's slot/time and flag the one happening NOW.
+ *
+ * @param {Array} classes personDetail().classes
+ * @param {Object} periodTimes buildPeriodTimes() output
+ * @param {Object} ctx { dayCol:1..5 ('' = weekend), nowMin:number, bells:Object }
+ *   ctx.closed is accepted but INFORMATIONAL ONLY — it drives the banner, not the highlight.
+ *   Josh 2026-08-06: every day needs the bold, so a day the bell calendar calls "closed"
+ *   (a real holiday, or simply a date nobody has entered yet) still highlights from the
+ *   FACTS normal-day times rather than going blank.
+ * @return {Array} same rows + {slotLabel, begin, end, beginLabel, endLabel, timeSource,
+ *                 meetsToday, current}; today's classes first in clock order.
+ */
+/**
+ * The `Period Times` cell for a class on one weekday column, or null.
+ * Same pattern/homeroom lookup the main annotate path uses, factored out so a day OTHER than
+ * the one being viewed can be resolved — which is what gives the weekend view a sensible
+ * order and period labels instead of blanks.
+ */
+function schedSlotCell_(c, periodTimes, day) {
+  var byDay = c.pattern ? ((periodTimes || {}).byPattern || {})[String(c.pattern)] : null;
+  var cell = (byDay && day) ? byDay[String(day)] : null;
+  if (!cell && day && isHomeroomClass_(c)) {
+    var hr = ((periodTimes || {}).bySlot || {})['Homeroom'];
+    cell = (hr && hr[String(day)]) || null;
+  }
+  return cell || null;
+}
+
+var SCHED_MONDAY_COL = '1'; // Mon-Thu all run the same period ORDER; Monday represents them
+
+function annotateSchedule(classes, periodTimes, ctx) {
+  ctx = ctx || {};
+  periodTimes = periodTimes || { byPattern: {} };
+  var day = String(ctx.dayCol || '');
+  var bells = ctx.bells || {};
+
+  var out = (classes || []).map(function (c) {
+    var o = {
+      code: c.code, key: c.key, classId: c.classId, description: c.description,
+      category: c.category, teacher: c.teacher, quarters: c.quarters,
+      period: c.period, room: c.room, pattern: c.pattern,
+      slotLabel: '', begin: '', end: '', beginLabel: '', endLabel: '',
+      timeSource: '', meetsToday: false, current: false, offQuarter: false, sharedSlot: false
+    };
+    // semester-split classes: if we know today's quarter and this class doesn't meet in it,
+    // keep the row (informative) but never let it meet or highlight
+    if (ctx.quarter) {
+      var qs = parseQuartersField_(c.quarters);
+      var listed = false;
+      for (var k in qs) { if (qs.hasOwnProperty(k)) { listed = true; break; } }
+      if (listed && !qs[ctx.quarter]) o.offQuarter = true;
+    }
+    var byDay = c.pattern ? periodTimes.byPattern[String(c.pattern)] : null;
+    var cell = byDay && day ? byDay[day] : null;
+    if (!cell && day && isHomeroomClass_(c)) {
+      var hr = (periodTimes.bySlot || {})['Homeroom'];
+      cell = (hr && hr[day]) || null;
+    }
+    if (cell) {
+      o.meetsToday = !o.offQuarter;
+      o.slotLabel = cell.slotLabel;
+      o.begin = cell.begin;
+      o.end = cell.end;
+      o.timeSource = cell.begin ? 'facts' : '';
+      if (!o.period && cell.period) o.period = cell.period; // e.g. label homeroom "Homeroom"
+      var b = bellTimeForSlot_(bells, cell.slotLabel);
+      if (b && b.start) {
+        o.begin = b.start;
+        o.end = b.end || o.end;
+        o.timeSource = 'bell';
+      }
+    }
+    o.beginLabel = searchTimeLabel_(o.begin);
+    o.endLabel = searchTimeLabel_(o.end);
+
+    /* Row ORDER. The clock time for the day being viewed IS the order — which is what makes
+       HCS's reverse Friday come out right (Period 8 at 8:36am first, Period 1 at 2:37pm last)
+       with no special case for it anywhere. Sorting on period NUMBER instead would put Friday
+       exactly backwards.
+
+       When this day yields no time — a weekend, a student with no patterns, a part-week class
+       that doesn't meet today — fall back to the MON-THU order read off the Monday column of
+       the same grid, so the list still reads top-to-bottom like a school day instead of
+       alphabetically. Last resort is the period number parsed from the label, offset so those
+       rows land after every row that has a real time rather than interleaving with them. */
+    var todayMin = o.meetsToday ? searchTimeToMin_(o.begin) : -1;
+    var monday = schedSlotCell_(c, periodTimes, SCHED_MONDAY_COL);
+    var mondayMin = monday ? searchTimeToMin_(monday.begin) : -1;
+    var pnum = parseInt((String(o.period).match(/(\d+)/) || [])[1], 10);
+    o.orderMin = todayMin >= 0 ? todayMin
+      : mondayMin >= 0 ? mondayMin
+        : !isNaN(pnum) ? (10000 + pnum)
+          : 20000;
+    // Homeroom carries no Period in FACTS, so its label came from today's slot row — leaving
+    // it BLANK whenever today has no row (a weekend, an unpatterned day). The Mon-Thu row
+    // names the same slot, so use it rather than render an unlabelled row.
+    if (!o.period && monday && monday.period) o.period = monday.period;
+    return o;
+  });
+
+  if (ctx.nowMin !== null && ctx.nowMin !== undefined && ctx.nowMin >= 0) {
+    out.forEach(function (o) {
+      var s = searchTimeToMin_(o.begin), e = searchTimeToMin_(o.end);
+      o.current = !!o.meetsToday && s >= 0 && e > s && ctx.nowMin >= s && ctx.nowMin < e;
+    });
+  }
+
+  // Two classes can look "current" at once when they're semester-split into the same period
+  // (Government Q1,2 vs Economics Q3,4). Without configured quarter dates we cannot know which
+  // one is really meeting, so flag it rather than pick one silently — the Q labels are on screen.
+  var live = out.filter(function (o) { return o.current; });
+  if (live.length > 1) live.forEach(function (o) { o.sharedSlot = true; });
+
+  // Classes meeting today lead; both groups are then in school-day order (see o.orderMin).
+  // Description only breaks a genuine tie — two classes sharing one slot.
+  out.sort(function (a, b) {
+    if (a.meetsToday !== b.meetsToday) return a.meetsToday ? -1 : 1;
+    var d = a.orderMin - b.orderMin;
+    if (d) return d;
+    return a.description < b.description ? -1 : a.description > b.description ? 1 : 0;
+  });
+  return out;
+}
+
+/* ---------- rooms ----------
+   "What's in Room 105 today, and is it free right now?" A room's day is the classes whose Room
+   cell names it, run through annotateSchedule — the SAME engine as a student's or teacher's
+   schedule, so the Friday reversal, bell overrides and quarter filtering are not reimplemented —
+   plus an OPEN row for every period of the grid that no class of the room overlaps.
+
+   Open is decided by TIME OVERLAP, not by slot label, because the grid's grade-banded slots
+   (P4 7-8 vs P4 9-12, the two lunches) overlap each other: a 9-12 class running across the 7-8
+   P4 slot means the room is NOT open then, whatever the labels say.
+
+   Classes with no period pattern (Independent Study, every elementary class) have no time to
+   place. They can't be laid on the timeline, so an Open row in a room that has any of them is
+   not a guarantee — the caller shows a caveat and lists them (Josh's call, 2026-09-23). */
+
+/** The building a room belongs to, or null. */
+function roomBuildingOf_(room) {
+  for (var i = 0; i < ROOM_BUILDINGS.length; i++) {
+    if (ROOM_BUILDINGS[i].rooms.indexOf(String(room)) !== -1) return ROOM_BUILDINGS[i];
+  }
+  return null;
+}
+
+/** 'Room 105' for a number, the bare name for a named space ('Gymnasium'). */
+function roomDisplayName(room) {
+  return /^\d/.test(String(room)) ? 'Room ' + room : String(room);
+}
+
+/**
+ * A building's rooms in configured order, each with its section count. Every configured room is
+ * listed even with no classes — an empty room is the most available room there is.
+ * @param classes buildClasses() output
+ */
+function buildingRooms(classes, buildingId) {
+  var b = null;
+  for (var i = 0; i < ROOM_BUILDINGS.length; i++) if (ROOM_BUILDINGS[i].id === buildingId) b = ROOM_BUILDINGS[i];
+  if (!b) return [];
+  var count = {};
+  (classes || []).forEach(function (c) { if (c.room) count[c.room] = (count[c.room] || 0) + 1; });
+  return b.rooms.map(function (r) { return { room: r, name: roomDisplayName(r), sections: count[r] || 0 }; });
+}
+
+/**
+ * The teaching periods (and Homeroom) of one weekday, bell times winning per slot, one entry
+ * per slot label. Lunch and Afterschool are left out: they are not periods a room is booked in.
+ *
+ * The NAME comes from the pattern that occupies the slot — on Friday the P8 slot holds the
+ * "Period 1" classes, and staff know it as Period 1 at 2:37 — preferring a real "Period N"
+ * name (patterns 11-17 carry junk names) and falling back to the slot label.
+ */
+function roomDaySlots_(periodTimes, day, bells) {
+  var byPattern = (periodTimes || {}).byPattern || {};
+  var bySlot = (periodTimes || {}).bySlot || {};
+  var slots = {};
+  var order = [];
+  var add = function (cell) {
+    if (!cell || !cell.slotLabel) return;
+    var label = cell.slotLabel;
+    if (!/^P\s*\d/i.test(label) && !/^homeroom/i.test(label)) return;
+    var good = /^period\s*\d/i.test(cell.period || '') || /^homeroom/i.test(cell.period || '');
+    var s = slots[label];
+    if (s) { if (!s.named && good) { s.period = cell.period; s.named = true; } return; }
+    var b = bellTimeForSlot_(bells, label);
+    var begin = (b && b.start) || cell.begin;
+    var end = (b && b.end) || cell.end;
+    if (searchTimeToMin_(begin) < 0 || searchTimeToMin_(end) <= searchTimeToMin_(begin)) return;
+    slots[label] = { slotLabel: label, period: good ? cell.period : label, named: good,
+                     begin: begin, end: end, timeSource: b && b.start ? 'bell' : 'facts' };
+    order.push(label);
+  };
+  Object.keys(byPattern).sort(function (a, b) { return Number(a) - Number(b); })
+    .forEach(function (p) { add(byPattern[p][day]); });
+  Object.keys(bySlot).forEach(function (l) { add(bySlot[l][day]); });
+  return order.map(function (l) {
+    var s = slots[l];
+    // "P4 7-8" named "Period 4" would read as two identical Period 4 rows — keep the band.
+    var band = /(\d{1,2}\s*-\s*\d{1,2})\s*$/.exec(l);
+    var name = s.period;
+    if (band && name.indexOf(band[1]) === -1) name += ' (' + band[1].replace(/\s+/g, '') + ')';
+    return { slotLabel: l, period: name, begin: s.begin, end: s.end, timeSource: s.timeSource };
+  });
+}
+
+/**
+ * One room's day.
+ *
+ * @param classes buildClasses() output (the whole export — filtered to `room` here)
+ * @param periodTimes buildPeriodTimes() output
+ * @param ctx scheduleCtx: {dayCol 1..5 or '' (weekend), nowMin, bells, quarter}
+ * @return {{room, name, weekend:boolean, dayCol:string,
+ *           rows: Array<{kind:'class'|'open', ...}>, untimed: Array, notToday: Array,
+ *           status: {state:'inuse'|'open'|'free'|'before'|'after'|'none', live:Array,
+ *                    until:string, uncertain:boolean}}}
+ *   rows: today's classes + open periods in clock order.
+ *   untimed: classes with no grid cell on ANY weekday (can't be placed — the caveat).
+ *   notToday: classes that do meet, just not today (part-week, or off-quarter).
+ *   status.uncertain: the room has untimed classes, so "open" is not a guarantee.
+ */
+function roomDay(classes, periodTimes, room, ctx) {
+  ctx = ctx || {};
+  periodTimes = periodTimes || { byPattern: {}, bySlot: {} };
+  var weekend = !ctx.dayCol;
+  // A weekend shows a normal Monday — the room's week in its usual order — with no NOW.
+  var day = weekend ? SCHED_MONDAY_COL : String(ctx.dayCol);
+  var nowMin = weekend ? null : ctx.nowMin;
+  var mine = (classes || []).filter(function (c) { return c.room === String(room); });
+  var count = {}, grades = {};
+  var shaped = mine.map(function (c) {
+    count[c.key] = c.students.length;
+    grades[c.key] = classGradesLabel_(c.grades);
+    // buildClasses keeps quarters as a SET; annotateSchedule parses a string. Joining with ','
+    // is the union — the section meets in any quarter one of its students is enrolled for.
+    return { code: c.code, key: c.key, classId: c.classId, description: c.description,
+             category: c.category, teacher: c.teacher, period: c.period, room: c.room,
+             pattern: c.pattern, quarters: Object.keys(c.quarters).sort().join(',') };
+  });
+  var ann = annotateSchedule(shaped, periodTimes,
+    { dayCol: day, nowMin: nowMin, bells: ctx.bells || {}, quarter: ctx.quarter });
+  ann.forEach(function (o) { o.students = count[o.key] || 0; o.grades = grades[o.key] || ''; });
+
+  var timed = [], untimed = [], notToday = [];
+  ann.forEach(function (o) {
+    if (o.meetsToday && searchTimeToMin_(o.begin) >= 0) { timed.push(o); return; }
+    var anyDay = false;
+    for (var d = 1; d <= 5 && !anyDay; d++) if (schedSlotCell_(o, periodTimes, d)) anyDay = true;
+    (anyDay ? notToday : untimed).push(o);
+  });
+
+  var rows = timed.map(function (o) { o.kind = 'class'; return o; });
+  var seenOpen = {};
+  roomDaySlots_(periodTimes, day, ctx.bells || {}).forEach(function (s) {
+    var sb = searchTimeToMin_(s.begin), se = searchTimeToMin_(s.end);
+    var busy = timed.some(function (o) {
+      return searchTimeToMin_(o.begin) < se && searchTimeToMin_(o.end) > sb; // ends exclusive
+    });
+    if (busy || seenOpen[s.begin + '|' + s.end]) return;
+    seenOpen[s.begin + '|' + s.end] = true;
+    rows.push({ kind: 'open', period: s.period, slotLabel: s.slotLabel, begin: s.begin, end: s.end,
+                beginLabel: searchTimeLabel_(s.begin), endLabel: searchTimeLabel_(s.end),
+                timeSource: s.timeSource,
+                current: nowMin !== null && nowMin !== undefined && nowMin >= sb && nowMin < se });
+  });
+  rows.sort(function (a, b) {
+    var d = searchTimeToMin_(a.begin) - searchTimeToMin_(b.begin);
+    if (d) return d;
+    if (a.kind !== b.kind) return a.kind === 'class' ? -1 : 1;
+    return String(a.description || '') < String(b.description || '') ? -1 : 1;
+  });
+
+  // Status right now. Day bounds come from the rows actually shown, so "after the school day"
+  // means after this room's last period, not after some other band's.
+  var status = { state: 'none', live: [], until: '', uncertain: untimed.length > 0 };
+  if (!weekend && nowMin !== null && nowMin !== undefined && nowMin >= 0 && rows.length) {
+    var live = rows.filter(function (r) { return r.kind === 'class' && r.current; });
+    var open = rows.filter(function (r) { return r.kind === 'open' && r.current; })[0];
+    var first = searchTimeToMin_(rows[0].begin);
+    var last = Math.max.apply(null, rows.map(function (r) { return searchTimeToMin_(r.end); }));
+    if (live.length) {
+      status.state = 'inuse'; status.live = live;
+      status.until = live.map(function (r) { return r.end; }).sort().pop();
+    } else if (open) {
+      status.state = 'open'; status.until = open.end;
+    } else if (nowMin < first) status.state = 'before';
+    else if (nowMin >= last) status.state = 'after';
+    else status.state = 'free';   // inside the day, between periods (passing time, lunch)
+  }
+
+  return { room: String(room), name: roomDisplayName(room), weekend: weekend, dayCol: day,
+           rows: rows, untimed: untimed, notToday: notToday, status: status };
+}
+
+/* ---------- quarters ----------
+   A class's `Quarters` column is positional term flags ("Q1,2" = terms 1+2). Two
+   semester-split classes can share a period — Zion has Government (Q1,2) and Economics
+   (Q3,4) both in Period 2 — so without knowing which quarter a date falls in, BOTH would
+   highlight. FACTS exposes no reachable GET for term date ranges (/SchoolTerms/v2's GET is
+   shadowed by its by-id route; /SchoolTerms is POST-only), so the ranges are configured
+   once a year in a Script Property. Unset = no filtering, i.e. the old behaviour. */
+
+/** "Q1,2" / "Q1,2,3,4" -> {1:true,2:true}. Blank = meets every quarter. */
+function parseQuartersField_(s) {
+  var out = {};
+  String(s || '').replace(/[^0-9,]/g, '').split(',').forEach(function (n) {
+    if (n) out[Number(n)] = true;
+  });
+  return out;
+}
+
+/**
+ * Parse the configured ranges: "1:2026-08-20..2026-10-24,2:2026-10-27..2027-01-16,..."
+ * @return {Array<{q:number, start:string, end:string}>}
+ */
+function parseQuarterRanges(str) {
+  var out = [];
+  String(str || '').split(',').forEach(function (part) {
+    var m = /^\s*([1-6])\s*:\s*(\d{4}-\d{2}-\d{2})\s*\.\.\s*(\d{4}-\d{2}-\d{2})\s*$/.exec(part);
+    if (m) out.push({ q: Number(m[1]), start: m[2], end: m[3] });
+  });
+  return out;
+}
+
+/** Which quarter an ISO date falls in; 0 = unknown (outside every range, or none set). */
+function quarterForDate(ranges, isoDate) {
+  var d = String(isoDate || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return 0;
+  for (var i = 0; i < (ranges || []).length; i++) {
+    if (d >= ranges[i].start && d <= ranges[i].end) return ranges[i].q;
+  }
+  return 0;
+}
+
+/**
+ * Parse a `?sim=` time-travel value into a schedule context seed, so the current-class
+ * highlight can be stress-tested on any date (a Friday, a Thursday, a past delay day)
+ * without waiting for that day to arrive. Accepts "YYYY-MM-DD" (defaults to 08:45) or
+ * "YYYY-MM-DD HH:MM" / "YYYY-MM-DDTHH:MM".
+ * @return {?{date:string, dayCol:(number|string), nowMin:number, label:string}}
+ */
+function parseSimClock(s) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{1,2}):(\d{2}))?$/.exec(String(s || '').trim());
+  if (!m) return null;
+  var y = +m[1], mo = +m[2], d = +m[3];
+  var hh = m[4] === undefined ? 8 : +m[4];
+  var mi = m[5] === undefined ? 45 : +m[5];
+  if (mo < 1 || mo > 12 || d < 1 || d > 31 || hh > 23 || mi > 59) return null;
+  // UTC construction so the weekday can't shift with the viewer's timezone
+  var dow = new Date(Date.UTC(y, mo - 1, d)).getUTCDay(); // 0=Sun..6=Sat
+  var iso = m[1] + '-' + m[2] + '-' + m[3];
+  return {
+    date: iso,
+    dayCol: (dow >= 1 && dow <= 5) ? dow : '', // '' = weekend, nothing meets
+    nowMin: hh * 60 + mi,
+    label: iso + ' ' + ('0' + hh).slice(-2) + ':' + ('0' + mi).slice(-2)
+  };
+}
+
+/* ====================================================================
+   ATHLETICS — game-day dismissal from the team Google Calendars.
+
+   Coaches type the dismissal into the calendar event's DESCRIPTION by hand,
+   and nothing in any project parsed it before this. A corpus of all 688
+   non-empty descriptions across the 21 team calendars (pulled 2026-09-06)
+   showed 37 distinct phrasings of the same two facts:
+
+     Dismiss 1:15 / Depart 1:30            dismissal time 2:15
+     dismissal 2:00 / departure 2:15       Dismissal: 3pm
+     Depart school at 2:20 pm              Dismiss Class at 2:50 pm
+     Dismiss - 2:20                        Depart HCS at 5:30pm
+     dismissal time 1:30<br>departure...   Dismiss1:50 pm   (no space)
+     2:00 dismissal                        3:20 Awards and Departure  (reversed)
+
+   So the parser is deliberately loose about what sits BETWEEN the keyword and
+   the clock, and strict about the clock itself. Anything it cannot read is
+   left blank — a missing dismissal reads as "not posted", never as a guess.
+   ==================================================================== */
+
+/**
+ * Flatten one ICS/Calendar description to plain lines. Descriptions arrive
+ * either ICS-escaped (`\n`, `\,`) or as pasted Gmail HTML (`<br>`, `<table>`),
+ * sometimes both in the same calendar.
+ */
+function athleticsNormalizeDesc_(s) {
+  return String(s || '')
+    .replace(/\\n/g, '\n')                       // ICS escaped newline
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|tr|li|h[1-6])>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')                    // strip the rest of the markup
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&quot;/gi, '"')
+    .replace(/\\([,;\\])/g, '$1')                // ICS escaped , ; \
+    .replace(/[ \t]+/g, ' ');
+}
+
+/**
+ * "2:15" + optional am/pm -> "14:15" (the 24h shape searchTimeLabel_ renders).
+ * Coaches almost never type am/pm, so a bare hour needs a school-day rule:
+ * 1-7 are afternoon (every bare dismissal in the corpus fell 1:15-6:10),
+ * 8-12 stay morning (Saturday tournaments: "Depart school 9:00 am").
+ * An explicit am/pm always wins over the heuristic.
+ */
+function athleticsTimeTo24_(clock, ampm) {
+  var m = /^(\d{1,2})(?::(\d{2}))?$/.exec(String(clock || '').trim());
+  if (!m) return '';
+  var h = +m[1], mi = m[2] === undefined ? 0 : +m[2];
+  if (h > 23 || mi > 59) return '';
+  var ap = String(ampm || '').replace(/\./g, '').toLowerCase();
+  if (ap === 'pm') { if (h < 12) h += 12; }
+  else if (ap === 'am') { if (h === 12) h = 0; }
+  else if (h >= 1 && h <= 7) { h += 12; }
+  return ('0' + h).slice(-2) + ':' + ('0' + mi).slice(-2);
+}
+
+var ATH_KEYWORD = '(dismiss(?:al|ed|es)?|depart(?:ure|ed|s|ing)?)';
+var ATH_CLOCK = '(\\d{1,2}(?::\\d{2})?)\\s*(a\\.?m\\.?|p\\.?m\\.?)?';
+
+/**
+ * Pull the dismissal and departure times out of a calendar event description.
+ * @return {{dismiss:string, depart:string}} 24h "HH:MM" each, '' when not posted.
+ */
+function parseAthleticsTimes(desc) {
+  var text = athleticsNormalizeDesc_(desc);
+  var out = { dismiss: '', depart: '' };
+  var kind = function (word) { return /^dismiss/i.test(word) ? 'dismiss' : 'depart'; };
+
+  // Forward: "Dismiss 1:15", "departure time 3:50", "Depart school at 2:20 pm".
+  // The gap is capped at 18 non-digit chars so the scan cannot leap a sentence
+  // and bind the keyword to an unrelated number further down the line.
+  var fwd = new RegExp('\\b' + ATH_KEYWORD + '[^0-9\\n]{0,18}?' + ATH_CLOCK, 'gi');
+  var m;
+  while ((m = fwd.exec(text)) !== null) {
+    var k = kind(m[1]);
+    if (!out[k]) out[k] = athleticsTimeTo24_(m[2], m[3]);
+  }
+
+  // Reversed: "2:00 dismissal", "3:20 Awards and Departure". Rare (6 of 688),
+  // and only consulted for a kind the forward pass did not already fill.
+  if (!out.dismiss || !out.depart) {
+    var rev = new RegExp(ATH_CLOCK + '[^0-9\\n]{0,18}?\\b' + ATH_KEYWORD + '\\b', 'gi');
+    while ((m = rev.exec(text)) !== null) {
+      var rk = kind(m[3]);
+      if (!out[rk]) out[rk] = athleticsTimeTo24_(m[1], m[2]);
+    }
+  }
+
+  // You are dismissed from class BEFORE the bus leaves, always. An inversion
+  // means the two lines describe different days — real case, a multi-day
+  // tournament carrying "Friday ... Dismiss at 3:45 pm / Saturday ... Depart
+  // school at 8:30 am" in one event. Keep the dismissal (the thing staff act
+  // on) and drop the departure rather than pair two unrelated days.
+  if (out.dismiss && out.depart &&
+      searchTimeToMin_(out.depart) < searchTimeToMin_(out.dismiss)) {
+    out.depart = '';
+  }
+  return out;
+}
+
+/**
+ * Pull the VEVENTs falling on `dateStr` out of one .ics body.
+ *
+ * Deliberately a narrow reader, not a full ICS implementation: it takes DTSTART/SUMMARY/
+ * LOCATION/DESCRIPTION off each VEVENT and nothing else. Lives here rather than beside the
+ * fetch so it can be tested in Node against real calendar bodies.
+ *
+ * RECURRENCE IS NOT EXPANDED — an RRULE event is only reported on its own DTSTART date. Games
+ * are one-offs, so this costs nothing real; a recurring practice simply won't appear, which is
+ * the safe direction to be wrong in (we under-report rather than invent a game).
+ */
+function athleticsParseIcs(body, teamId, dateStr) {
+  var out = [];
+  if (!body) return out;
+  // RFC 5545 folds long lines with CRLF + a space/tab; unfold before anything else or a
+  // DESCRIPTION will be cut mid-word and the dismissal lost.
+  var text = String(body).replace(/\r\n[ \t]/g, '').replace(/\n[ \t]/g, '');
+  var compact = String(dateStr || '').replace(/-/g, ''); // ICS dates are YYYYMMDD
+  if (compact.length !== 8) return out;
+
+  var blocks = text.split('BEGIN:VEVENT');
+  for (var i = 1; i < blocks.length; i++) {
+    var block = blocks[i].split('END:VEVENT')[0];
+    var field = function (name) {
+      var m = new RegExp('^' + name + '(;[^:\\n]*)?:(.*)$', 'm').exec(block);
+      return m ? m[2].trim() : '';
+    };
+    var dtstart = field('DTSTART');
+    if (dtstart.slice(0, 8) !== compact) continue;
+
+    // "20260911T143000" (floating/local) or "...Z" (UTC), or "20260911" for an all-day entry.
+    var tm = /^\d{8}T(\d{2})(\d{2})/.exec(dtstart);
+    var start = tm ? (tm[1] + ':' + tm[2]) : '';
+    // A UTC stamp has to be shifted into school time or a 4:00pm game reads as 8:00pm.
+    // These calendars publish floating local times, so this only fires if that ever changes.
+    if (start && /Z$/.test(dtstart)) start = athleticsShiftFromUtc_(compact, start);
+
+    var times = parseAthleticsTimes(field('DESCRIPTION'));
+    out.push({
+      teamId: teamId,
+      date: dateStr,
+      title: athleticsNormalizeDesc_(field('SUMMARY')).trim(),
+      start: start,
+      allDay: !tm,
+      location: athleticsNormalizeDesc_(field('LOCATION')).trim(),
+      dismiss: times.dismiss,
+      depart: times.depart
+    });
+  }
+  return out;
+}
+
+/**
+ * UTC "HH:MM" -> school-time "HH:MM". Eastern is UTC-4 in DST, UTC-5 otherwise; the sports
+ * seasons sit either side of both switchovers. Approximated by the US rule (DST = Mar 8 -> Nov 1
+ * inclusive-ish) because being an hour out on a game START is cosmetic — the DISMISSAL, which
+ * is what staff act on, is hand-typed local text and never passes through here.
+ */
+function athleticsShiftFromUtc_(compactDate, hhmm) {
+  var mo = +compactDate.slice(4, 6), day = +compactDate.slice(6, 8);
+  var dst = (mo > 3 && mo < 11) || (mo === 3 && day >= 8) || (mo === 11 && day <= 1);
+  var mins = searchTimeToMin_(hhmm) - (dst ? 240 : 300);
+  if (mins < 0) mins += 1440; // wrapped to the previous local day
+  return ('0' + Math.floor(mins / 60)).slice(-2) + ':' + ('0' + (mins % 60)).slice(-2);
+}
+
+/**
+ * Which team calendars a FACTS activity enrolment corresponds to.
+ *
+ * FACTS names teams on the COURSE ("MS Cross Country", "Junior Varsity &
+ * Varsity Basketball") and codes them structurally ("MSCCTRY", "BJVVBB").
+ * Neither reliably states gender — "Junior Varsity & Varsity Basketball" says
+ * nothing, and one course legitimately spans TWO calendars (JV *and* Varsity).
+ * So: resolve sport + level(s) from the class, and take gender from the
+ * STUDENT's own directory record, which FACTS always has. A class that
+ * resolves no sport matches nothing rather than guessing.
+ *
+ * @param activity {{code:string, description:string}} one Activity=Y class
+ * @param gender   the student's Gender cell ('M'/'F'/'Male'/...); '' = unknown
+ * @param teams    the ATHLETICS_TEAMS table (id, sport, gender, level)
+ * @return {Array} matching team records
+ */
+function athleticsMatchTeams(activity, gender, teams) {
+  var hay = ((activity && activity.description) || '') + ' ' + ((activity && activity.code) || '');
+  var l = hay.toLowerCase();
+
+  var sport =
+    /cross.?country|cctry|\bxc\b/.test(l) ? 'Cross-Country' :
+    /volleyball|\bvb\b/.test(l) ? 'Volleyball' :
+    /basketball|\bbb\b/.test(l) ? 'Basketball' :
+    /softball|\bsb\b/.test(l) ? 'Softball' :
+    /baseball/.test(l) ? 'Baseball' :
+    /flag.?football/.test(l) ? 'Flag Football' :
+    /soccer|\bsc\b/.test(l) ? 'Soccer' :
+    /golf/.test(l) ? 'Golf' : '';
+
+  /* Fall back to the CODE's structure when the words found nothing. Necessary because every
+     Activity=Y class in the live export has a BLANK Class Description, so the only thing left
+     is a code like "GMSVB" — and no word-boundary test can see "vb" inside it.
+
+     Read positionally, never by substring: strip the optional gender letter and level prefix,
+     then require the REMAINDER TO START with a sport token. That is what keeps "SPVB" (a bus
+     route) from matching volleyball on the "vb" buried in it. */
+  /* Match the WHOLE code as one shape rather than stripping a prefix and inspecting what's left.
+     Anchoring both ends is what refuses the bus routes ("SP-AM", "CCAM", "IXL") and anything
+     else that merely CONTAINS a sport token.
+
+     The gender letter appears on EITHER side of the level, because HCS uses both orders:
+       level-then-gender  JVBSoc, MSGSoc, VBSoc, VGSC   (what the registrar entered 2026-09-14)
+       gender-then-level  BVSOC, GMSVB, BJVVBB          (the older team-code convention)
+     Stripping one level token also breaks a double-level code: "BJVVBB" (Boys JV+Varsity
+     BasketBall) leaves "vbb", which starts with "vb" — a basketball player matched to
+     volleyball. Letting the regex backtrack across the whole string avoids both traps. */
+  var codeParts = /^([bg])?((?:jv|v|ms)*)([bg])?(cctry|xc|volley|vb|basket|bb|soft|sb|base|bsb|flag|ff|soccer|soc|sc|golf)$/
+    .exec(String((activity && activity.code) || '').toLowerCase()) || [];
+  var codeSport = codeParts[4] || '';
+  if (!sport) {
+    sport =
+      /^(cctry|xc)$/.test(codeSport) ? 'Cross-Country' :
+      /^(vb|volley)$/.test(codeSport) ? 'Volleyball' :
+      /^(bb|basket)$/.test(codeSport) ? 'Basketball' :
+      /^(sb|soft)$/.test(codeSport) ? 'Softball' :
+      /^(base|bsb)$/.test(codeSport) ? 'Baseball' :
+      /^(ff|flag)$/.test(codeSport) ? 'Flag Football' :
+      /^(sc|soc|soccer)$/.test(codeSport) ? 'Soccer' :
+      codeSport === 'golf' ? 'Golf' : '';
+  }
+  if (!sport) return [];
+
+  /* A course may name more than one level; collect every level it claims, from TWO sources.
+
+     1. The DESCRIPTION's words, as whole tokens only. "Junior Varsity" is stripped before the
+        bare "Varsity" test, so "Junior Varsity & Varsity Basketball" yields BOTH levels while
+        "Junior Varsity Basketball" yields only JV.
+     2. The CODE's level prefix, read ANCHORED: an optional B/G gender letter, then jv|v|ms.
+        Real codes are built that way ("BVSOC", "GMSVB", "BJVVBB", "MSCCTRY").
+
+     Anchoring the code matters. An earlier version searched the whole string for a bare "v"
+     followed by letters, to catch "VSOC" — and the "v" in **v**olleyball matched it, so every
+     "MS Girls Volleyball" enrolment also claimed Varsity and picked up the Varsity team's away
+     games. Showing an MS player the varsity bus time is exactly the failure this feature exists
+     to prevent, so level is now read positionally or not at all. */
+  var levels = {};
+  var noJv = l.replace(/junior\s+varsity/g, ' jv ');
+  if (/middle\s*school|\bms\b/.test(l)) levels.MS = true;
+  if (/\bjv\b/.test(noJv)) levels.JV = true;
+  if (/\bvarsity\b/.test(noJv)) levels.Varsity = true;
+
+  var codeLevel = /^(jv|v|ms)/.exec(codeParts[2] || '');
+  if (codeLevel) {
+    levels[codeLevel[1] === 'v' ? 'Varsity' : codeLevel[1] === 'jv' ? 'JV' : 'MS'] = true;
+  }
+  var wantLevel = Object.keys(levels);
+
+  /* Gender: THE CLASS WINS when it states one, and only then fall back to the student.
+     The original rule took gender from the student alone, because FACTS course titles "often
+     state no gender" — but HCS's do ("MS Girls Soccer"), and ignoring that put a boy enrolled
+     in MSGSoc onto the MS BOYS calendar. The class is the more specific signal; the student's
+     own record is the fallback for a title like "Junior Varsity & Varsity Basketball" that
+     names none. This also means a blank/unknown Gender cell no longer matches both teams. */
+  var classGender =
+    /\b(girls?|women'?s?|ladies)\b/.test(l) ? 'Girls' :
+    /\b(boys?|men'?s?)\b/.test(l) ? 'Boys' :
+    (codeParts[1] || codeParts[3]) === 'g' ? 'Girls' :
+    (codeParts[1] || codeParts[3]) === 'b' ? 'Boys' : '';
+
+  var g = String(gender || '').trim().toLowerCase().charAt(0);
+  var wantGender = classGender || (g === 'm' ? 'Boys' : g === 'f' ? 'Girls' : '');
+
+  var candidates = (teams || []).filter(function (t) {
+    if (t.sport !== sport) return false;
+    // Coed teams (Cross-Country, Golf, Flag Football) take either gender.
+    if (t.gender !== 'Coed' && wantGender && t.gender !== wantGender) return false;
+    return true;
+  });
+
+  // Level narrows only when that sport actually HAS separate level calendars. Real case:
+  // FACTS carries a course called "MS Cross Country", but HCS runs a single cross-country
+  // calendar (Varsity/Coed) that middle-schoolers' meets are posted on — filtering by MS
+  // there would silently hide every runner's dismissal. Same for Golf, Softball and Flag
+  // Football, which each have one calendar for all levels.
+  if (wantLevel.length) {
+    var byLevel = candidates.filter(function (t) { return wantLevel.indexOf(t.level) !== -1; });
+    if (byLevel.length) return byLevel;
+    /* No calendar at that level. Falling back to "every candidate" is only safe when there is
+       exactly ONE — the real case being "MS Cross Country" against HCS's single XC calendar.
+       With more than one it INVENTS teams: "JV Boys Soccer" read for a girl used to return MS
+       *and* Varsity girls, neither of which she is on. Silence beats a wrong bus time. */
+    return candidates.length === 1 ? candidates : [];
+  }
+  return candidates;
+}
+
+/**
+ * Will this class be missed because the student leaves for a game?
+ *
+ * The test is the class's END, not its start: a class that is still running when the team is
+ * dismissed is cut short, and one that starts afterwards is missed entirely — both matter to a
+ * teacher. A class that has already ENDED by the dismissal is unaffected.
+ *
+ * @param c          one annotateSchedule row (needs meetsToday + end)
+ * @param dismissMin dismissal in minutes past midnight; -1 when there is no game today
+ */
+function isMissedForGame(c, dismissMin) {
+  if (!c || !c.meetsToday || dismissMin === null || dismissMin === undefined || dismissMin < 0) {
+    return false;
+  }
+  var end = searchTimeToMin_(c.end);
+  return end > dismissMin; // end is exclusive everywhere here, so ">" not ">="
+}
+
+/**
+ * Join a student's activity enrolments to today's team events.
+ * @param activities the student's Activity=Y classes
+ * @param gender     the student's Gender cell
+ * @param teams      ATHLETICS_TEAMS
+ * @param events     [{teamId, date:'YYYY-MM-DD', title, start:'HH:MM', location,
+ *                    dismiss:'HH:MM', depart:'HH:MM'}]
+ * @param isoDate    the date to report on
+ * @return {Array} one entry per team event today, most urgent dismissal first
+ */
+function athleticsForStudent(activities, gender, teams, events, isoDate) {
+  var mine = {};
+  (activities || []).forEach(function (a) {
+    athleticsMatchTeams(a, gender, teams).forEach(function (t) { mine[t.id] = t; });
+  });
+  var byId = {};
+  (teams || []).forEach(function (t) { byId[t.id] = t; });
+
+  var out = [];
+  (events || []).forEach(function (ev) {
+    if (ev.date !== isoDate) return;      // never let another day's game read as today's
+    if (!mine[ev.teamId]) return;
+    var t = byId[ev.teamId] || {};
+    out.push({
+      teamId: ev.teamId,
+      // "Soccer - V (Boys)" reads better here as "Varsity Boys Soccer"
+      team: [t.level === 'Varsity' ? 'Varsity' : t.level, t.gender === 'Coed' ? '' : t.gender, t.sport]
+        .filter(String).join(' '),
+      sport: t.sport || '',
+      title: ev.title || '',
+      start: ev.start || '',
+      location: ev.location || '',
+      dismiss: ev.dismiss || '',
+      depart: ev.depart || '',
+      // Does this event take the student OUT OF CLASS? Only a posted dismissal/departure does.
+      // After-school practices and home games fill most of these calendars and change nothing
+      // about the school day, so surfacing them at the top of a record would be pure noise —
+      // and "Cross-Country today, dismissal not posted" on a 3:30 practice is worse than noise,
+      // it invites someone to go looking for a dismissal that was never meant to exist.
+      leavesEarly: !!(ev.dismiss || ev.depart)
+    });
+  });
+  out.sort(function (a, b) {
+    var am = searchTimeToMin_(a.dismiss || a.depart || a.start);
+    var bm = searchTimeToMin_(b.dismiss || b.depart || b.start);
+    if (am < 0) am = 9999;
+    if (bm < 0) bm = 9999;
+    return am - bm;
+  });
+  return out;
+}
+
+/** Optimal-string-alignment distance (Levenshtein + adjacent transposition = 1). */
+function searchEditDistance_(a, b) {
+  var la = a.length, lb = b.length;
+  var d = [];
+  for (var i = 0; i <= la; i++) { d[i] = [i]; }
+  for (var j = 0; j <= lb; j++) { d[0][j] = j; }
+  for (i = 1; i <= la; i++) {
+    for (j = 1; j <= lb; j++) {
+      var cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) {
+        d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+      }
+    }
+  }
+  return d[la][lb];
+}
+
+// Node interop; harmless in GAS (`module` is undefined there).
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    searchWorkbook: searchWorkbook,
+    searchCellToString_: searchCellToString_,
+    serializeTabs: serializeTabs,
+    SEARCH_MAX_ROWS_PER_TAB: SEARCH_MAX_ROWS_PER_TAB,
+    buildPeople: buildPeople,
+    buildTeachers: buildTeachers,
+    buildClasses: buildClasses,
+    searchPeople: searchPeople,
+    personDetail: personDetail,
+    teacherDetail: teacherDetail,
+    classDetail: classDetail,
+    buildPeriodTimes: buildPeriodTimes,
+    buildEmergencyContacts: buildEmergencyContacts,
+    buildAttendance: buildAttendance,
+    buildPickupContacts: buildPickupContacts,
+    pruneToEnrolled: pruneToEnrolled,
+    buildTransportation: buildTransportation,
+    buildSiblings: buildSiblings,
+    buildPresence: buildPresence,
+    studentStatus: studentStatus, plannedRowOffsets: plannedRowOffsets,
+    plannedPickupLabel: plannedPickupLabel, plannedPickupPending: plannedPickupPending,
+    classPickupMark: classPickupMark,
+    bellSlotTimes: bellSlotTimes,
+    annotateSchedule: annotateSchedule,
+    ROOM_BUILDINGS: ROOM_BUILDINGS,
+    roomBuildingOf_: roomBuildingOf_,
+    roomDisplayName: roomDisplayName,
+    buildingRooms: buildingRooms,
+    roomDaySlots_: roomDaySlots_,
+    roomDay: roomDay,
+    schoolDayBlock: schoolDayBlock,
+    slotAppliesToGrade_: slotAppliesToGrade_,
+    parseSimClock: parseSimClock,
+    isHomeroomClass_: isHomeroomClass_,
+    parseAthleticsTimes: parseAthleticsTimes,
+    athleticsNormalizeDesc_: athleticsNormalizeDesc_,
+    athleticsParseIcs: athleticsParseIcs,
+    athleticsMatchTeams: athleticsMatchTeams,
+    athleticsForStudent: athleticsForStudent,
+    isMissedForGame: isMissedForGame,
+    parseQuarterRanges: parseQuarterRanges,
+    quarterForDate: quarterForDate,
+    searchTimeToMin_: searchTimeToMin_,
+    searchTimeLabel_: searchTimeLabel_,
+    searchGradeKeys_: searchGradeKeys_,
+    searchEditDistance_: searchEditDistance_
+  };
+}
+</script>
+
+<script>
+  var q = document.getElementById('q');
+  var go = document.getElementById('go');
+  var statusEl = document.getElementById('status');
+  var resultsEl = document.getElementById('results');
+  var debounceTimer = null;
+  var reqSeq = 0;            // only the newest request may render (guards out-of-order responses)
+  var lastList = null;       // last people-list result, so "back" needs no new server call
+  var lastListStatus = '';
+  var lastPersonDetail = null; // open student's record, for the 60s NOW re-render
+  var IDLE_MSG = 'Type a name — pick a student to see their full record.';
+
+  /* ---------- favourites ----------
+     The handful of students one person checks repeatedly (their own kids, a caseload, a
+     homeroom). Stored server-side keyed by the signed-in user, so they follow that person from
+     phone to desk — see the warning in Code.gs about why this cannot use UserProperties.
+     Only IDs are stored; the rows are rendered from the dataset already in the page, which is
+     what keeps a favourite from ever showing stale data. */
+  var favIds = [];
+  var favBusy = false;
+
+  function isFav_(id) { return favIds.indexOf(String(id)) !== -1; }
+
+  /** Keep the header chip in step with how many favourites this user has. */
+  function syncFavChip_() {
+    var el = document.getElementById('favview');
+    if (!el) return;
+    el.hidden = favIds.length === 0;
+    el.textContent = '★ Favourites (' + favIds.length + ')';
+  }
+
+  /** Show the favourites view on demand — clears the query, which is what reveals it. */
+  function showFavorites_() {
+    q.value = '';
+    navStack = [];
+    currentView = { type: 'list' };
+    lastList = null;        // otherwise Back would restore the previous search over the top
+    lastListStatus = '';
+    renderIdle_();
+    window.scrollTo(0, 0);
+  }
+
+  function loadFavorites_() {
+    google.script.run
+      .withSuccessHandler(function (ids) {
+        favIds = ids || [];
+        syncFavChip_();
+        if (!q.value.trim() && currentView.type === 'list') renderIdle_();   // show them as soon as they arrive
+        rerenderIfPerson_();                  // and light the star on an open record
+      })
+      .withFailureHandler(function () { /* favourites are a convenience; never block search */ })
+      .favoritesApi();
+  }
+
+  function toggleFav_(id, on) {
+    if (favBusy) return;
+    favBusy = true;
+    // Optimistic: flip locally so the tap feels instant, then reconcile with the server's
+    // authoritative list (which also tells us if the cap refused the add).
+    if (on && !isFav_(id)) favIds.push(String(id));
+    else if (!on) favIds = favIds.filter(function (x) { return x !== String(id); });
+    syncFavChip_();
+    rerenderIfPerson_();
+    google.script.run
+      .withSuccessHandler(function (res) {
+        favBusy = false;
+        favIds = res.ids || [];
+        syncFavChip_();
+        // Re-render BEFORE writing the status line: renderPerson and renderIdle_ both reset
+        // statusEl, so setting the message first would have silently wiped it.
+        rerenderIfPerson_();
+        // only when the idle screen is what's SHOWING — a star tapped on a record opened from
+        // favourites (empty box) must not swap that record for the favourites list
+        if (!q.value.trim() && currentView.type === 'list') renderIdle_();
+        if (res.full) {
+          statusEl.textContent = 'Favourites are full (' + favIds.length + ' of ' + favIds.length +
+            ') — remove one before adding another.';
+        }
+      })
+      .withFailureHandler(function (err) {
+        favBusy = false;
+        statusEl.textContent = 'Could not save that favourite: ' + err.message;
+        loadFavorites_(); // resync rather than leave the optimistic flip lying
+      })
+      .favoriteToggleApi(String(id), !!on);
+  }
+
+  /* Full dataset, fetched ONCE at page load. Until it arrives, searches fall back to
+     the server; after that every keystroke runs searchPeople() (SearchClient) locally —
+     instant, no debounce, works from the first character. */
+  var tabsData = null;
+  var periodTimes = null;      // buildPeriodTimes() index, from the Period Times tab
+
+  /* The two phone-heavy contact tabs feed only COLLAPSED sections, so they arrive in a second
+     call once the page is already usable (Josh, 2026-09-06). `extrasState` is what keeps that
+     honest: until the tabs land, those sections must read "Loading…" rather than "None on
+     file" — the builders return {} for a missing tab, so without this a student with three
+     pickup contacts would briefly be reported as having none. On failure we say so and offer
+     a retry instead of silently claiming the lists are empty. */
+  var extrasState = 'loading';   // 'loading' | 'ready' | 'failed'
+  function loadExtras_() {
+    extrasState = 'loading';
+    google.script.run
+      .withSuccessHandler(function (extra) {
+        if (extra && extra.length && tabsData) tabsData = tabsData.concat(extra);
+        extrasState = 'ready';
+        rerenderIfPerson_();
+      })
+      .withFailureHandler(function () { extrasState = 'failed'; rerenderIfPerson_(); })
+      .tabsExtrasApi();
+  }
+
+  /* Attendance Today is NOT in the dataset (2026-10-14): it changes every 5-15 minutes, so it
+     comes with the 2-minute presence call and is joined into tabsData here. Every reader
+     (buildAttendance, personDetail, searchPeople) then finds it exactly where it always did,
+     and an open page picks up a new absence within 2 minutes instead of only on reload. */
+  function mergeAttendance_() {
+    var a = presenceData && presenceData.attendance;
+    if (!tabsData || !a) return;
+    tabsData = tabsData.filter(function (t) { return t.name !== a.name; }).concat([a]);
+  }
+
+  google.script.run
+    .withSuccessHandler(function (tabs) {
+      tabsData = tabs;
+      mergeAttendance_();
+      periodTimes = buildPeriodTimes(tabs);
+      if (currentView.type === 'list') {  // never repaint over a record opened while loading
+        if (q.value.trim()) run(); // rerun whatever's typed through the instant engine
+        else renderIdle_();        // favourites + the Rooms entry need the dataset
+      }
+      loadExtras_();             // only now — the first call owns the critical path
+    })
+    .withFailureHandler(function () { /* server-search fallback keeps working */ })
+    .tabsApi();
+
+  /* Today's bells + the school-time clock. Bells are authoritative on delay/exam days;
+     if the hub is unreachable we fall back to the FACTS grid's normal-day times. */
+  var bellToday = null;
+  var clockSkewMs = 0;         // server(school) time - device time, so a wrong phone clock can't mislead
+
+  /* Today's sign-in/out + dismissal overrides. Deliberately NOT part of the bundled dataset:
+     both change during the day, and a record opened at 10:00 and read at 13:30 must not still
+     claim a child is in the building. Small payload, refreshed on a timer. */
+  var presenceData = null;
+  function loadPresence_(then) {
+    google.script.run
+      .withSuccessHandler(function (p) {
+        // a failed attendance read (null) keeps the attendance already joined in
+        if (p && !p.attendance && presenceData && presenceData.attendance) p.attendance = presenceData.attendance;
+        presenceData = p; mergeAttendance_(); if (then) then();
+      })
+      .withFailureHandler(function () { presenceData = presenceData || { presence: {}, overrides: {} }; })
+      .presenceApi();
+  }
+  loadFavorites_(); // small and independent of the dataset — fire it with presence
+  /* Fresh presence repaints whatever is on screen. Only the LIST/idle screen is redrawn by
+     re-running the search: doing that unconditionally (as before 2026-09-23) replaced an open
+     record, class or room with the results list every 2 minutes. */
+  function afterPresence_() {
+    rerenderIfPerson_();
+    if (currentView.type !== 'list') return;
+    // an empty box means the favourites view is showing: refresh its status pills too
+    if (q.value.trim()) run(); else renderIdle_();
+  }
+  loadPresence_(afterPresence_);
+  // 2 minutes: matches the server-side cache, so this costs a call only when it can differ.
+  setInterval(function () { loadPresence_(afterPresence_); }, 120000);
+
+  /** Today's presence for one student, '' -> null. */
+  function presenceFor_(id) {
+    return (presenceData && presenceData.presence && presenceData.presence[id]) || null;
+  }
+  // ?sim=YYYY-MM-DD[ HH:MM] pins the clock AND pulls that date's bells, so the NOW highlight
+  // can be exercised out of session (or replayed against a past delay day).
+  var SIM = parseSimClock((new URLSearchParams(location.search).get('sim') || '').replace(/[^0-9:\- T]/g, '').slice(0, 16));
+  google.script.run
+    .withSuccessHandler(function (b) { bellToday = b; rerenderIfPerson_(); })
+    .withFailureHandler(function () { bellToday = { ok: false, closed: false, periods: [] }; })
+    [SIM ? 'bellForDateApi' : 'bellTodayApi'](SIM ? SIM.date : undefined);
+  /* Today's games + the dismissal times coaches typed into the team calendars. Same posture as
+     the bells: if it fails, athleticsData stays a harmless empty payload and the record simply
+     lists no games — a missing dismissal must never read as "no game today". */
+  /* PAUSED by default (Josh, 2026-09-07) until the athletics rosters are loaded into FACTS —
+     Script Property ATHLETICS_ENABLED, flipped by RUN_enableAthletics in Config.gs with no
+     redeploy. While paused the page makes NO call at all, so the 21 calendar fetches stop
+     rather than running every 30 minutes to produce nothing. */
+  var ATHLETICS_ON = true; // demo: always on (production gates this on ATHLETICS_ENABLED)
+  var athleticsData = null;
+  if (ATHLETICS_ON) {
+    google.script.run
+      .withSuccessHandler(function (a) { athleticsData = a; rerenderIfPerson_(); })
+      .withFailureHandler(function () { athleticsData = { events: [], teams: [], ok: false }; })
+      .athleticsApi(SIM ? SIM.date : undefined);
+  }
+
+  /** Today's games for one student, matched off their activity enrolments + gender. */
+  function gamesFor_(d) {
+    if (!ATHLETICS_ON || !athleticsData || !d) return [];
+    var date = (SIM && SIM.date) || serverDate;
+    if (!date) return [];
+    return athleticsForStudent(d.activities || [], (d.profile || {}).gender,
+      athleticsData.teams || [], athleticsData.events || [], date);
+  }
+
+  google.script.run
+    .withSuccessHandler(function (n) {
+      var parts = String(n.time || '').split(':');
+      if (parts.length === 2) {
+        var d = new Date();
+        var serverMin = Number(parts[0]) * 60 + Number(parts[1]);
+        var deviceMin = d.getHours() * 60 + d.getMinutes();
+        clockSkewMs = (serverMin - deviceMin) * 60000;
+      }
+      serverDow = n.dayOfWeek || 0;
+      serverDate = n.date || '';
+      quarterRanges = parseQuarterRanges(n.quarterDates || '');
+      rerenderIfPerson_();
+    })
+    .withFailureHandler(function () { /* device clock it is */ })
+    .nowApi();
+  var serverDow = 0;           // 1=Mon .. 7=Sun, from the server
+  var serverDate = '';         // school-time YYYY-MM-DD
+  var quarterRanges = [];      // configured quarter date ranges ([] = no filtering)
+
+  /** School-time "now" as {dayCol 1..5 or '', nowMin} — or the simulated moment. */
+  function schoolNow_() {
+    if (SIM) return { dayCol: SIM.dayCol, nowMin: SIM.nowMin };
+    var d = new Date(Date.now() + clockSkewMs);
+    var dow = serverDow || ((d.getDay() + 6) % 7 + 1); // JS 0=Sun -> 1=Mon..7=Sun
+    return { dayCol: dow >= 1 && dow <= 5 ? dow : '', nowMin: d.getHours() * 60 + d.getMinutes() };
+  }
+
+  function scheduleCtx_() {
+    var t = schoolNow_();
+    return {
+      dayCol: t.dayCol,
+      nowMin: t.nowMin,
+      bells: bellToday && bellToday.ok ? bellSlotTimes(bellToday.periods) : {},
+      closed: !!(bellToday && bellToday.closed) || !t.dayCol,
+      // 0 when unconfigured or out of range -> no quarter filtering
+      quarter: quarterForDate(quarterRanges, SIM ? SIM.date : serverDate)
+    };
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  // Highlight query tokens inside an ALREADY-ESCAPED string. cls: 'ex' green, 'cl' yellow.
+  function highlight(escaped, tokens, cls) {
+    var out = escaped;
+    (tokens || []).forEach(function (t) {
+      var safe = esc(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      out = out.replace(new RegExp('(' + safe + ')', 'gi'),
+        '<mark class="' + (cls || 'ex') + '">$1</mark>');
+    });
+    return out;
+  }
+  // Exact token hits in green, then close-spelling name words (whole words) in yellow.
+  function nameHtml(name, tokens, fuzzyWords) {
+    var out = highlight(esc(name), tokens, 'ex');
+    (fuzzyWords || []).forEach(function (w) {
+      var safe = esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      out = out.replace(new RegExp('\\b(' + safe + ')\\b', 'gi'), '<mark class="cl">$1</mark>');
+    });
+    return out;
+  }
+
+  function dispGrade(g) { return String(g || '').replace(/^0/, ''); } // export pads: 07 → 7
+
+  /**
+   * The date attendance is judged against: the simulated day when time-travelling, else
+   * school time from the server. Passing it explicitly means a stale `Attendance Today` tab
+   * (15-minute job stopped) is ignored rather than shown as today's absences.
+   */
+  function attendanceDate_() {
+    if (SIM) return SIM.date;
+    return serverDate || '';
+  }
+
+  /** HOMESCHOOL tag from facts-api-sync's Homeschool column (2026-10-09). '' for everyone else. */
+  /** Pill for an office-planned early pickup: "PICKUP 1:00 PM". Time only, never the reason. */
+  function planTag_(label) {
+    if (!label) return '';
+    var m = /·\s*(\d{1,2}:\d{2}\s*[AP]M)$/.exec(label);
+    return '<span class="att plan" title="' + esc(label) + '">PICKUP' + (m ? ' ' + esc(m[1]) : '') + '</span>';
+  }
+  function hsTag_(on) {
+    return on ? '<span class="hstag" title="FACTS lists this student as homeschool">HOMESCHOOL</span>' : '';
+  }
+
+  /**
+   * Status pill. Driven by studentStatus(), which resolves attendance + today's sign-in/out
+   * into ONE verdict — a sign-out beats a late arrival, an absence is never suppressed, and
+   * an unknown reads as present (no pill) rather than inventing an absence.
+   */
+  function attTag_(a, st) {
+    var s = st || (a && a.status ? { state: /absent/i.test(a.status) ? 'absent'
+                                          : /late/i.test(a.status) ? 'late' : 'left',
+                                     label: a.status } : null);
+    if (!s) return '';
+    var text = s.state === 'out' ? 'OUT' : s.state === 'back' ? 'BACK' : s.label.toUpperCase();
+    return '<span class="att ' + s.state + '">' + esc(text) + '</span>';
+  }
+
+  /**
+   * The empty-search screen. Shows the user's favourites WITH today's status, so opening the
+   * app answers "is any of my five out today?" before anyone types anything — which is the
+   * whole point of the feature. Falls back to the idle prompt when there are none.
+   */
+  var favPeople = [];
+  /* The way into the Rooms view (Josh, 2026-09-23: on the empty-search screen, beside the
+     favourites). Needs the dataset — rooms are built from it — so it appears once that lands. */
+  function roomsEntryHtml_() {
+    if (!tabsData) return '';
+    return '<div class="grouplabel">Rooms</div><div class="people">' +
+      '<button class="person" id="roomsentry"><span class="pname">Room schedules</span>' +
+      '<span class="pmeta">What’s in each room today · open now</span></button></div>';
+  }
+  function bindRoomsEntry_() {
+    var b = document.getElementById('roomsentry');
+    if (b) b.addEventListener('click', function () { openRooms_(); });
+  }
+  function renderIdle_() {
+    // The idle screen is the ROOT of the tap trail. Without resetting it, clearing the box
+    // while a record was open left currentView='person', and the 60s re-render would then
+    // paint that record back over this screen.
+    navStack.length = 0;
+    currentView = { type: 'list' };
+    if (!favIds.length || !tabsData) {
+      resultsEl.innerHTML = roomsEntryHtml_();
+      bindRoomsEntry_();
+      statusEl.textContent = IDLE_MSG;
+      return;
+    }
+    var people = buildPeople(tabsData);
+    var byId = {};
+    people.forEach(function (p) { byId[p.id] = p; });
+    var att = buildAttendance(tabsData, attendanceDate_());
+    var pres = (presenceData || {}).presence || {};
+
+    // Keep the user's own order, and silently drop an id that is no longer in the export
+    // (a withdrawn student) rather than rendering a blank row.
+    favPeople = favIds.map(function (id) { return byId[id]; }).filter(Boolean);
+
+    if (!favPeople.length) {
+      resultsEl.innerHTML = roomsEntryHtml_();
+      bindRoomsEntry_();
+      statusEl.textContent = IDLE_MSG;
+      return;
+    }
+
+    var rows = favPeople.map(function (p, i) {
+      var a = att[p.id] || null;
+      var st = studentStatus(a, pres[p.id] || null);
+      var meta = ['Grade ' + dispGrade(p.grade), p.homeroom, p.homeroomTeacher]
+        .filter(function (x) { return x && x !== 'Grade '; }).join(' · ');
+      return '<button class="person" data-fav="' + i + '">' +
+        '<span class="pname">' + esc(p.name) + hsTag_(p.homeschool) + attTag_(a, st) +
+        planTag_(plannedPickupPending(pres[p.id]) ? plannedPickupLabel(pres[p.id]) : '') + '</span>' +
+        '<span class="pmeta">' + esc(meta) + '</span></button>';
+    }).join('');
+
+    resultsEl.innerHTML = '<div class="grouplabel">★ Favourites</div>' +
+      '<div class="people">' + rows + '</div>' + roomsEntryHtml_();
+    bindRoomsEntry_();
+    statusEl.textContent = IDLE_MSG;
+    Array.prototype.forEach.call(resultsEl.querySelectorAll('[data-fav]'), function (btn) {
+      btn.addEventListener('click', function () {
+        openPerson(favPeople[Number(btn.getAttribute('data-fav'))]);
+      });
+    });
+  }
+
+  /* ---------- navigation trail ----------
+     Every tap-through (list → class → student → …) pushes the view it came FROM,
+     so Back walks the trail one step at a time instead of jumping to the results. */
+  var navStack = [];
+  var currentView = { type: 'list' };
+
+  function navPush_(view) { navStack.push(currentView); currentView = view; }
+
+  function backLabel_() {
+    var d = navStack[navStack.length - 1];
+    if (!d || d.type === 'list') return q.value.trim() ? '‹ Back to results' : '‹ Back';
+    return '‹ Back to ' + (d.type === 'class' ? (d.ref.description || d.ref.code) : d.ref.name);
+  }
+
+  function goBack() {
+    var d = navStack.pop() || { type: 'list' };
+    currentView = d;
+    if (d.type === 'list') {
+      // An empty box means the trail started on the idle screen (favourites / Rooms), so go
+      // back THERE — not to whatever search was last run before the box was cleared.
+      if (lastList && q.value.trim()) { renderList(lastList); statusEl.innerHTML = lastListStatus; }
+      else renderIdle_();
+    }
+    else if (d.type === 'person') openPerson(d.ref, false);
+    else if (d.type === 'teacher') openTeacher(d.ref, false);
+    else if (d.type === 'rooms') openRooms_(false);
+    else if (d.type === 'building') openBuilding_(d.ref, false);
+    else if (d.type === 'room') openRoom_(d.ref, false);
+    else openClass(d.ref, false);
+    window.scrollTo(0, 0);
+  }
+
+  function backButtonHtml_() { return '<button class="back" id="back">' + esc(backLabel_()) + '</button>'; }
+  function bindBack_() { document.getElementById('back').addEventListener('click', goBack); }
+
+  /* ---------- people list ---------- */
+  function renderList(res) {
+    lastList = res;
+    navStack.length = 0;                 // a results render is the root of the tap trail
+    currentView = { type: 'list' };
+    var teachers = res.teachers || [];
+    var classes = res.classes || [];
+    if (!res.tokens.length) { resultsEl.innerHTML = ''; statusEl.textContent = ''; return; }
+    if (!res.total && !teachers.length && !classes.length) {
+      resultsEl.innerHTML = '';
+      statusEl.textContent = 'No matches for “' + res.query + '”.';
+      lastListStatus = statusEl.innerHTML;
+      return;
+    }
+    // Counts read in the same order the groups render (Josh, 2026-09-16).
+    var parts = [];
+    if (res.total) parts.push(res.total + ' student' + (res.total === 1 ? '' : 's'));
+    if (teachers.length) parts.push(teachers.length + ' teacher' + (teachers.length === 1 ? '' : 's'));
+    if (classes.length) parts.push((res.classesTotal || classes.length) + ' class' + (res.classesTotal === 1 ? '' : 'es'));
+    statusEl.textContent = parts.join(', ') +
+      (res.hasClose ? ' (including similar spellings)' : '') +
+      (res.truncated ? ' — showing ' + res.people.length + ' students, add another word to narrow down' : '') +
+      '. Tap one for the full record.';
+    lastListStatus = statusEl.innerHTML;
+
+    var groupCount = (classes.length ? 1 : 0) + (teachers.length ? 1 : 0) + (res.total ? 1 : 0);
+    var labels = groupCount > 1;
+    var html = '';
+    /* GROUP ORDER (Josh, 2026-09-16): Students, then Teachers, then Classes. A name
+       search is overwhelmingly a search for a person, so the people come first. */
+    if (res.total) {
+      html += (labels ? '<div class="grouplabel">Students</div>' : '') +
+        '<div class="people">' + res.people.map(function (p, i) {
+          var meta = ['Grade ' + dispGrade(p.grade), p.homeroom, p.homeroomTeacher]
+            .filter(function (x) { return x && x !== 'Grade '; }).join(' · ');
+          if (p.via) meta = 'parent: ' + p.via + (meta ? ' · ' + meta : '');
+          if (p.close) meta = (meta ? meta + ' · ' : '') + 'similar spelling';
+          return '<button class="person" data-i="' + i + '">' +
+            '<span class="pname">' + nameHtml(p.name, res.tokens, p.fuzzyWords) +
+            hsTag_(p.homeschool) + attTag_(p.attendance, p.status) + planTag_(p.planned) + '</span>' +
+            '<span class="pmeta">' + esc(meta) + '</span></button>';
+        }).join('') + '</div>';
+    }
+    if (teachers.length) {
+      html += (labels ? '<div class="grouplabel">Teachers</div>' : '') +
+        '<div class="people">' + teachers.map(function (t, i) {
+          var meta = [t.department, t.level, t.grades ? 'Grades ' + t.grades : '']
+            .filter(String).join(' · ') || 'Teacher';
+          if (t.close) meta += ' · similar spelling';
+          // What they're teaching RIGHT NOW, so the answer to "where is Mrs Duvall?" is in the
+          // result list rather than one tap away (Josh, 2026-09-16).
+          var teaching = teacherNowLabel_(t.id);
+          if (teaching) meta = teaching + (meta ? ' · ' + meta : '');
+          return '<button class="person" data-t="' + i + '">' +
+            '<span class="pname">' + nameHtml(t.name, res.tokens, t.fuzzyWords) +
+            ' <span class="tag">Teacher</span></span>' +
+            '<span class="pmeta">' + esc(meta) + '</span></button>';
+        }).join('') + '</div>';
+    }
+    if (classes.length) {
+      html += (labels ? '<div class="grouplabel">Classes</div>' : '') +
+        '<div class="people">' + classes.map(function (c, i) {
+          var meta = [c.teacher, c.grades ? 'Grades ' + c.grades : '',
+            c.students + ' student' + (c.students === 1 ? '' : 's')].filter(String).join(' · ');
+          return '<button class="person" data-c="' + i + '">' +
+            '<span class="pname">' + highlight(esc(c.description || c.code), res.tokens, 'ex') +
+            ' <span class="tag">Class</span></span>' +
+            '<span class="pmeta">' + esc(meta) + '</span></button>';
+        }).join('') + '</div>';
+    }
+    resultsEl.innerHTML = html;
+    Array.prototype.forEach.call(resultsEl.querySelectorAll('.person'), function (btn) {
+      btn.addEventListener('click', function () {
+        if (btn.hasAttribute('data-c')) openClass(classes[Number(btn.getAttribute('data-c'))]);
+        else if (btn.hasAttribute('data-t')) openTeacher(teachers[Number(btn.getAttribute('data-t'))]);
+        else openPerson(res.people[Number(btn.getAttribute('data-i'))]);
+      });
+    });
+  }
+
+  /* ---------- person detail ---------- */
+  function openPerson(p, push) {
+    if (push !== false) navPush_({ type: 'person', ref: p });
+    if (tabsData) { reqSeq++; renderPerson(personDetail(tabsData, p.id, attendanceDate_(), (presenceData||{}).presence), p); return; }
+    var seq = ++reqSeq;
+    statusEl.textContent = 'Loading ' + p.name + '…';
+    google.script.run
+      .withSuccessHandler(function (d) { if (seq === reqSeq) renderPerson(d, p); })
+      .withFailureHandler(function (err) {
+        if (seq === reqSeq) statusEl.textContent = 'Error: ' + err.message;
+      })
+      .personApi(p.id);
+  }
+
+  function dlRow(label, value) {
+    return value ? '<dt>' + esc(label) + '</dt><dd>' + esc(value) + '</dd>' : '';
+  }
+
+  /* ---------- collapsible sections ----------
+     Records are getting long (schedule + guardians + emergency contacts + transportation),
+     so each block is a <details>. Open/closed is remembered per section in localStorage —
+     which also survives the 60s NOW re-render, since that rebuilds the DOM. */
+  /* The key prefix is VERSIONED. A remembered choice beats the default, so changing the
+     default order/open-state alone would leave anyone who had ever toggled a section — Josh
+     included — looking at the old layout and reporting it as broken. Bumping the prefix
+     retires the old remembered state once; from then on each staff member's own toggles
+     persist again under the new prefix. Bump it whenever the defaults change meaningfully.
+     sec2: = 2026-09-06, record reordered to Student / Schedule / Transportation first. */
+  var SECTION_STORE = 'sec2:';
+
+  function sectionOpen_(key, dflt) {
+    try {
+      var v = localStorage.getItem(SECTION_STORE + key);
+      return v === null ? dflt : v === '1';
+    } catch (e) { return dflt; } // private mode / storage blocked
+  }
+
+  function section_(key, titleHtml, smallHtml, bodyHtml, defaultOpen) {
+    return '<details class="tab" data-sec="' + esc(key) + '"' + (sectionOpen_(key, defaultOpen) ? ' open' : '') + '>' +
+      '<summary>' + titleHtml + (smallHtml ? ' <small>' + smallHtml + '</small>' : '') +
+      '<span class="chev"></span></summary>' + bodyHtml + '</details>';
+  }
+
+  function bindSections_() {
+    Array.prototype.forEach.call(resultsEl.querySelectorAll('details[data-sec]'), function (d) {
+      d.addEventListener('toggle', function () {
+        try { localStorage.setItem(SECTION_STORE + d.getAttribute('data-sec'), d.open ? '1' : '0'); } catch (e) {}
+      });
+    });
+  }
+
+  function renderPerson(d, p) {
+    if (!d) { statusEl.textContent = 'No record found for ' + p.name + '.'; return; }
+    lastPersonDetail = d;
+    statusEl.textContent = '';
+    var html = backButtonHtml_();
+
+    // Today's attendance goes at the very top of the record and in the section header —
+    // if a student isn't in the building, that outranks everything else on the page.
+    var att = d.attendance;
+    var st = studentStatus(att, d.presence);
+    var attBar = '';
+    if (st) {
+      var acls = st.state === 'absent' ? '' : ' ' + st.state;
+      attBar = '<div class="attbar' + acls + '"><b>' + esc(st.label) +
+        (st.state === 'out' || st.state === 'back' ? '' : ' today') + '</b>' +
+        (st.detail ? ' — ' + esc(st.detail) : '') + '</div>';
+    }
+
+    // A game today changes when this child leaves the building, which is the same question
+    // attendance answers — so it sits at the top of the record, not buried in the activities
+    // list. The dismissal is whatever the coach typed into the calendar; when they typed
+    // nothing, say so rather than imply the student stays all day.
+    var games = gamesFor_(d);
+    // Only events that pull the child out of class earn a place at the top; the rest of the
+    // team calendar (practices, home games) is after-school and changes nothing here.
+    var leaving = games.filter(function (g) { return g.leavesEarly; });
+    /* Josh, 2026-09-14: the sport and the dismissal time, nothing else. The earlier version
+       carried departure, game time, venue and a leaving/left phrase — true, but it buried the
+       one fact a teacher acts on. " PM" is dropped because every real dismissal is an
+       afternoon one; a genuinely morning departure (Saturday tournaments do exist in the data)
+       keeps its AM so "8:30 Dismissal" can never be misread. */
+    // An early pickup the office planned (a parent rang ahead). Time only — the reason is office-tier.
+    var planLabel = plannedPickupLabel(d.presence);
+    var planParts = planLabel ? planLabel.split(' · ') : [];
+    var planBar = planLabel ? '<div class="attbar plan"><b>' + esc(planParts[0]) + '</b> · ' +
+      esc(planParts.slice(1).join(' · ')) + '</div>' : '';
+    var gameBar = leaving.map(function (g) {
+      var when = g.dismiss || g.depart;
+      return '<div class="attbar game"><b>' + esc(g.team) + '</b> · ' +
+        esc(searchTimeLabel_(when).replace(/\s*PM$/, '')) + ' Dismissal</div>';
+    }).join('');
+
+    /* The classes this dismissal actually costs them. Earliest dismissal wins if a student
+       somehow has two games today. */
+    var dismissMin = leaving.length
+      ? searchTimeToMin_(leaving[0].dismiss || leaving[0].depart) : -1;
+
+    // Favourite toggle. Lives in the record body rather than the section header, because a
+    // button inside a <summary> fights the collapse on every tap.
+    var faved = isFav_(d.profile.id);
+    var favRow = '<div class="hit favrow"><button class="favbtn' + (faved ? ' on' : '') +
+      '" data-favtoggle="' + esc(d.profile.id) + '" data-on="' + (faved ? '0' : '1') + '">' +
+      (faved ? '★ In your Favourites' : '☆ Add to Favourites') + '</button>' +
+      (faved ? '<span class="assumed">shows on your home screen with today\'s status</span>' : '') +
+      '</div>';
+
+    html += section_('student', esc(d.profile.name) + hsTag_(d.profile.homeschool) + attTag_(att, st), '— Student',
+      attBar + planBar + gameBar + favRow + '<div class="hit"><dl>' +
+      dlRow('Student ID', d.profile.id) +
+      dlRow('Grade', dispGrade(d.profile.grade)) +
+      dlRow('Homeschool', d.profile.homeschool ? 'Yes' : '') +
+      dlRow('Locker', d.profile.locker) +
+      dlRow('Homeroom', d.profile.homeroom) +
+      dlRow('Homeroom Teacher', d.profile.homeroomTeacher) +
+      dlRow('Student Email', d.profile.email) +
+      dlRow('Status', d.profile.status) +
+      dlRow('Gender', d.profile.gender) +
+      '</dl></div>', true);
+
+    /* SECTION ORDER (Josh, 2026-09-06): Student, Schedule, Transportation expanded, then
+       Siblings, Authorised Pickup, Emergency Contacts collapsed. The first three answer
+       "where is this child and how do they leave"; the collapsed three are phone-number
+       heavy and only wanted once you're already looking for a person to call. */
+
+    // today's schedule: period + room + real clock times, with the current class bolded
+    var ctx = scheduleCtx_();
+    // annotateSchedule tolerates a missing grid (no times resolve, nothing is "now"), and it
+    // still orders the rows by period — so it handles the not-yet-loaded case too. A separate
+    // fallback here would be a second code path that quietly ordered the schedule differently.
+    var sched = annotateSchedule(d.classes, periodTimes, ctx);
+    var anyTimes = sched.some(function (c) { return c.beginLabel; });
+    // Early leaving: ○ the classes a planned pickup will cost, ● the ones a sign-out has cost.
+    // Only on the day the presence is FOR, so a ?sim= day never borrows today's.
+    var viewDate = (SIM && SIM.date) || serverDate;
+    var pres = (presenceData && viewDate && viewDate === presenceData.date) ? d.presence : null;
+    var marks = sched.map(function (c) { return classPickupMark(c, pres); });
+    var keyBits = [];
+    if (marks.indexOf('planned') !== -1) {
+      keyBits.push('<span class="pickdot ring"></span>leaving at ' + esc(searchTimeLabel_(pres.plannedAt + ':00')) +
+        ' — will be missed or cut short');
+    }
+    if (marks.indexOf('missed') !== -1) {
+      keyBits.push('<span class="pickdot"></span>signed out at ' + esc(searchTimeLabel_(pres.out + ':00')) +
+        (pres.back ? ', back ' + esc(searchTimeLabel_(pres.back + ':00')) : '') + ' — missed or cut short');
+    }
+    var pickKey = keyBits.length ? '<div class="hit pickkey">' + keyBits.join('<br>') + '</div>' : '';
+
+    html += section_('schedule', 'Schedule', '(' + d.classes.length + ')',
+      dayBarHtml_(sched, ctx, anyTimes, d.profile.grade) + pickKey +
+      (sched.length ? sched.map(function (c, i) {
+        var meta = [c.period, c.room ? 'Room ' + c.room : '', c.teacher, c.quarters, c.category]
+          .filter(String).join(' · ');
+        var time = c.offQuarter ? 'not this quarter'
+          : c.beginLabel ? (c.beginLabel + (c.endLabel ? '–' + c.endLabel : ''))
+          : (anyTimes && c.period ? 'not today' : '');
+        return '<button class="cls' + (c.current ? ' now' : (anyTimes && !c.meetsToday ? ' off' : '')) +
+          (isMissedForGame(c, dismissMin) ? ' missed' : '') +
+          '" data-cl="' + i + '">' +
+          (time ? '<span class="clstime">' + esc(time) + '</span>' : '') +
+          (marks[i] === 'planned' ? '<span class="pickdot ring" title="Will be missed or cut short by the planned early pickup"></span>'
+            : marks[i] === 'missed' ? '<span class="pickdot" title="Missed or cut short: signed out"></span>' : '') +
+          esc(c.description || c.code) +
+          (c.current ? '<span class="nowtag">' + (c.sharedSlot ? 'NOW?' : 'NOW') + '</span>' : '') +
+          '<div class="t">' + esc(meta) + '</div></button>';
+      }).join('') : '<div class="hit">No classes on file.</div>'), true);
+
+    // How the child gets home. `assumed` means the producer defaulted them to Car as the
+    // residual rather than recording it — say so, don't present a guess as fact. An override
+    // is TODAY's truth and replaces the standing assignment.
+    var tr = d.transportation;
+    var ov = (presenceData && presenceData.overrides) ? presenceData.overrides[d.profile.id] : null;
+    if (tr || ov) {
+      var trBody = '';
+      if (ov) {
+        trBody += '<div class="attbar late"><b>' + esc(ov.type || 'Changed') + ' today</b>' +
+          (ov.destination ? ' — ' + esc(ov.destination) : '') +
+          (ov.note ? ' · ' + esc(ov.note) : '') +
+          (ov.by ? ' <span class="assumed">(' + esc(ov.by) + ')</span>' : '') + '</div>';
+      }
+      trBody += '<div class="hit"><dl>' +
+        (tr ? dlRow('Normally', tr.type + (tr.assumed ? ' (assumed — not recorded)' : '')) : '') +
+        (tr ? dlRow('Route', [tr.routeCode, tr.routeName].filter(String).join(' — ')) : '') +
+        (tr ? dlRow('Vehicle', tr.vehicle) : '') +
+        (tr ? dlRow('Pickup point', tr.pickup) : '') +
+        (tr ? dlRow('Building', tr.building) : '') +
+        (tr ? dlRow('Walk to', tr.walkTo) : '') +
+        (tr ? dlRow('Note', tr.note) : '') +
+        '</dl></div>';
+      if (tr && tr.extra && tr.extra.length) {
+        trBody += '<div class="hit"><b>Also rides:</b> ' +
+          tr.extra.map(function (x) {
+            return esc([x.routeCode, x.routeName].filter(String).join(' — ') || x.type);
+          }).join(', ') + ' <span class="assumed">(split custody)</span></div>';
+      }
+      html += section_('transport', 'Transportation',
+        esc(ov ? (ov.type || 'changed today') : (tr ? tr.type : '')), trBody, true);
+    }
+
+    html += section_('guardians', 'Parents / Guardians', '(' + d.guardians.length + ')',
+      (d.guardians.length ? d.guardians.map(function (g) {
+        return '<div class="hit"><dl>' +
+          dlRow('Name', g.name) +
+          g.emails.map(function (e, i) { return dlRow(i ? 'Email ' + (i + 1) : 'Email', e); }).join('') +
+          '</dl></div>';
+      }).join('') : '<div class="hit">None on file.</div>'), true);
+
+    // Other enrolled children in the same family (FACTS Family ID), tappable.
+    var sibs = d.siblings || [];
+    if (sibs.length) {
+      html += section_('siblings', 'Siblings', '(' + sibs.length + ')',
+        sibs.map(function (s, i) {
+          return '<button class="person" data-sib="' + i + '">' +
+            '<span class="pname">' + esc(s.name) + '</span>' +
+            '<span class="pmeta">tap for their record</span></button>';
+        }).join(''), false);
+    }
+
+    /* The two deferred sections. `emptyMsg` is only ever shown once the contact tabs have
+       actually arrived — while they are in flight the builders legitimately return nothing,
+       and reporting that as "none on file" would be a confident lie about a child's
+       emergency contacts. Count stays '…' for the same reason: '(0)' asserts a fact. */
+    function deferredSection_(key, title, rows, rowHtml, emptyMsg) {
+      // Rows win over state: on the server fallback path (personApi, used before the bundle
+      // lands) the record already carries these contacts, and hiding real data behind a
+      // "Loading…" that will never resolve would be worse than the empty-list problem.
+      if (rows.length) {
+        return section_(key, title, '(' + rows.length + ')', rows.map(rowHtml).join(''), false);
+      }
+      if (extrasState === 'loading') {
+        return section_(key, title, '…', '<div class="hit assumed">Loading…</div>', false);
+      }
+      if (extrasState === 'failed') {
+        return section_(key, title, '',
+          '<div class="hit">Could not load — <a href="#" data-retry="1">try again</a>.</div>', false);
+      }
+      return section_(key, title, '(0)', '<div class="hit">' + emptyMsg + '</div>', false);
+    }
+
+    // Who may COLLECT the child — distinct from guardians and from the emergency call list.
+    html += deferredSection_('pickups', 'Authorised Pickup', d.pickups || [], function (c) {
+      return '<div class="hit"><dl>' +
+        dlRow('Name', c.name + (c.relationship ? ' — ' + c.relationship : '')) +
+        dlRow('Cell', c.cell) + dlRow('Home', c.home) + dlRow('Work', c.work) +
+        dlRow('Email', c.email) + '</dl></div>';
+    }, 'No pickup contacts recorded in FACTS for this student.');
+
+    // Emergency call list — a separate FACTS list from the guardians above. Collapsed by
+    // default: it carries phone numbers and most lookups don't need it.
+    html += deferredSection_('emergency', 'Emergency Contacts', d.emergency || [], function (c) {
+      return '<div class="hit"><dl>' +
+        dlRow('Name', c.name + (c.relationship ? ' — ' + c.relationship : '')) +
+        dlRow('Cell', c.cell) +
+        dlRow('Home', c.home) +
+        dlRow('Work', c.work) +
+        dlRow('Email', c.email) +
+        dlRow('Note', c.note) +
+        '</dl></div>';
+    }, 'None on file in FACTS.');
+
+    // Teams and clubs, kept out of the period-by-period schedule above. Most carry no
+    // period in FACTS (they meet after school), so they'd otherwise clutter it as "not today".
+    var acts = d.activities || [];
+    // Which of today's games belongs to which enrolment, so the row that has a game says so.
+    var gameByTeam = {};
+    leaving.forEach(function (g) { gameByTeam[g.teamId] = g; });
+    html += section_('activities', 'Sports &amp; Activities', '(' + acts.length + ')',
+      (acts.length ? acts.map(function (c, i) {
+        var meta = [/athletic/i.test(c.dept || '') ? 'Athletics' : (c.dept || 'Activity'),
+          c.teacher, c.period, c.room ? 'Room ' + c.room : '', c.quarters]
+          .filter(String).join(' · ');
+        var g = null;
+        if (athleticsData) {
+          athleticsMatchTeams(c, d.profile.gender, athleticsData.teams || [])
+            .forEach(function (t) { g = g || gameByTeam[t.id]; });
+        }
+        var tag = g
+          ? '<span class="nowtag">' + esc(searchTimeLabel_(g.dismiss || g.depart)) + '</span>'
+          : '';
+        return '<button class="cls' + (g ? ' now' : '') + '" data-act="' + i + '">' +
+          esc(c.description || c.code) + tag +
+          '<div class="t">' + esc(meta) + '</div></button>';
+      }).join('')
+        : '<div class="hit">Not on a team or club roster in FACTS.</div>'), false);
+
+    resultsEl.innerHTML = html;
+    bindBack_();
+    bindSections_();
+    Array.prototype.forEach.call(resultsEl.querySelectorAll('[data-favtoggle]'), function (btn) {
+      btn.addEventListener('click', function () {
+        toggleFav_(btn.getAttribute('data-favtoggle'), btn.getAttribute('data-on') === '1');
+      });
+    });
+    // Retry link shown on a deferred section whose background fetch failed.
+    Array.prototype.forEach.call(resultsEl.querySelectorAll('[data-retry]'), function (a) {
+      a.addEventListener('click', function (ev) { ev.preventDefault(); loadExtras_(); });
+    });
+    Array.prototype.forEach.call(resultsEl.querySelectorAll('[data-cl]'), function (btn) {
+      btn.addEventListener('click', function () {
+        openClass(sched[Number(btn.getAttribute('data-cl'))]);
+      });
+    });
+    Array.prototype.forEach.call(resultsEl.querySelectorAll('[data-act]'), function (btn) {
+      btn.addEventListener('click', function () {
+        openClass(acts[Number(btn.getAttribute('data-act'))]);
+      });
+    });
+    Array.prototype.forEach.call(resultsEl.querySelectorAll('[data-sib]'), function (btn) {
+      btn.addEventListener('click', function () {
+        openPerson(sibs[Number(btn.getAttribute('data-sib'))]); // {id, name} is all openPerson needs
+      });
+    });
+    window.scrollTo(0, 0);
+  }
+
+  /** The line above a schedule explaining what today is and where the times came from. */
+  function simNoteHtml_(ctx) {
+    return SIM ? '<div class="daybar warn"><b>SIMULATED TIME</b> — ' + esc(SIM.label) +
+      ' (' + (ctx.dayCol ? ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'][ctx.dayCol] : 'weekend') +
+      '). Remove <code>?sim=</code> from the URL for real time.</div>' : '';
+  }
+  function dayBarHtml_(sched, ctx, anyTimes, grade) {
+    var simNote = simNoteHtml_(ctx);
+    if (!anyTimes) {
+      // Distinguish the two very different reasons for "no times" instead of blaming elementary
+      // for what may be a broken join (that mislabelling shipped in @17 and confused a 12th grader).
+      var hasPatterns = sched.some(function (c) { return c.pattern; });
+      if (!hasPatterns) {
+        return simNote + '<div class="daybar">No periods scheduled for these classes — FACTS ' +
+          'assigns class periods for grades 7-12 only.</div>';
+      }
+      return simNote + '<div class="daybar warn">These classes have periods (' +
+        esc(sched.filter(function (c) { return c.period; }).map(function (c) { return c.period; })
+          .slice(0, 4).join(', ')) + '…) but the <b>Period Times</b> reference didn’t match — ' +
+        'times unavailable. Tell IT: run RUN_diagnosePeriods.</div>';
+    }
+    if (!ctx.dayCol) return simNote + '<div class="daybar">Weekend — showing each class’s usual weekday time.</div>';
+    var live = sched.filter(function (c) { return c.current; });
+    var cur = live[0];
+    // Two classes can share a slot for DIFFERENT reasons: semester-split (different Q labels,
+    // e.g. Health Q3,4 vs PE Q1,2) or a part-week class sitting on a daily one (Concert Band
+    // Mon/Wed/Fri over a daily Study Hall). Say which, rather than asserting semester-split.
+    function daysPerWeek_(c) {
+      var byDay = periodTimes && c.pattern ? periodTimes.byPattern[String(c.pattern)] : null;
+      return byDay ? Object.keys(byDay).length : 0;
+    }
+    var qs = live.map(function (c) { return String(c.quarters || ''); });
+    var mixedQuarters = qs.some(function (q) { return q !== qs[0]; });
+    /* When none of THEIR classes is in session, name where the school day actually is instead
+       of reporting an absence of one. "no class in session at this time" at 11:50 reads as
+       though something is wrong; the honest answer — they're at lunch — was already sitting in
+       the Period Times grid (Josh, 2026-09-14). Lunch is grade-banded, so schoolDayBlock picks
+       the band that matches this student rather than whichever lunch happens to be running. */
+    var curPhrase = !cur ? (function () {
+      var blk = schoolDayBlock(periodTimes, ctx, grade);
+      if (!blk) return 'no class in session right now';
+      if (blk.state === 'block') {
+        return 'at <b>' + esc(blk.label) + '</b>' +
+          (blk.end ? ' until ' + esc(searchTimeLabel_(blk.end)) : '');
+      }
+      if (blk.state === 'before') return 'before the school day starts';
+      if (blk.state === 'after') return 'after the school day ends';
+      return 'between classes';
+    })()
+      : live.length === 1 ? 'in <b>' + esc(cur.description || cur.code) + '</b> now'
+      : live.length + ' classes share this period — <b>' +
+        live.map(function (c) {
+          var d = daysPerWeek_(c);
+          return esc(c.description || c.code) + (d && d < 5 ? ' (' + d + ' days/wk)' : '');
+        }).join('</b> or <b>') + '</b>' +
+        (mixedQuarters ? ' — semester-split, compare the Q labels' : '');
+    if (bellToday && bellToday.closed) {
+      // Either a real holiday or a date the bell calendar has no entry for — indistinguishable
+      // from here, so say what we know and still highlight off the normal schedule.
+      return simNote + '<div class="daybar warn"><b>' + esc(bellToday.mode || 'No school') +
+        '</b> per the bell calendar, so no bell times for this date — highlight uses the normal ' +
+        'schedule · ' + curPhrase + '</div>';
+    }
+    var usingBells = sched.some(function (c) { return c.timeSource === 'bell'; });
+    var mode = bellToday && bellToday.ok ? (bellToday.mode || '') : '';
+    var abnormal = mode && !/^normal/i.test(mode);
+    var bits = [];
+    if (mode) bits.push('<b>' + esc(mode) + '</b>');
+    bits.push(curPhrase);
+    if (abnormal && !usingBells) {
+      bits.push('bell times unavailable for these periods — showing the normal schedule');
+    }
+    return simNote + '<div class="daybar' + (abnormal ? ' warn' : '') + '">' + bits.join(' · ') + '</div>';
+  }
+
+  /** Re-render an open student so the NOW highlight follows the clock. */
+  function rerenderIfPerson_() {
+    // Rooms follow the clock too: the NOW row / Open-now pills move as periods change, and the
+    // bells (delay day) or server clock can arrive after the view was first drawn.
+    if ((currentView.type === 'room' || currentView.type === 'building') && tabsData) {
+      var sy = window.scrollY;
+      if (currentView.type === 'room') renderRoom_(currentView.ref); else renderBuilding_(currentView.ref);
+      window.scrollTo(0, sy);
+      return;
+    }
+    if (currentView.type === 'person' && lastPersonDetail) {
+      var scrollY = window.scrollY;
+      /* REBUILD from the current dataset, don't just re-render the cached object. The deferred
+         contact tabs — and a fresher presence fold — arrive AFTER the record was first built,
+         so re-rendering what was computed at open time would leave Authorised Pickup and
+         Emergency Contacts permanently empty once they finally loaded. */
+      var d = lastPersonDetail;
+      if (tabsData) {
+        var fresh = personDetail(tabsData, d.profile.id, attendanceDate_(), (presenceData || {}).presence);
+        if (fresh) d = fresh;
+      }
+      renderPerson(d, currentView.ref);
+      window.scrollTo(0, scrollY);
+    }
+  }
+  setInterval(rerenderIfPerson_, 60000);
+
+  /* ---------- teacher detail ---------- */
+  function openTeacher(t, push) {
+    if (push !== false) navPush_({ type: 'teacher', ref: t });
+    if (tabsData) { reqSeq++; renderTeacher(teacherDetail(tabsData, t.id), t); return; }
+    var seq = ++reqSeq;
+    statusEl.textContent = 'Loading ' + t.name + '…';
+    google.script.run
+      .withSuccessHandler(function (d) { if (seq === reqSeq) renderTeacher(d, t); })
+      .withFailureHandler(function (err) {
+        if (seq === reqSeq) statusEl.textContent = 'Error: ' + err.message;
+      })
+      .teacherApi(t.id);
+  }
+
+  /**
+   * "Now: Physics" for one teacher, or '' when nothing of theirs is in session.
+   * Same engine the student schedule uses — annotateSchedule over the Period Times grid with
+   * today's bells — so a delay day, the Friday reversal and quarter filtering all apply here
+   * too, rather than being reimplemented for teachers.
+   */
+  function teacherNowLabel_(id) {
+    if (!tabsData || !periodTimes) return '';
+    var d = teacherDetail(tabsData, id);
+    if (!d || !d.classes.length) return '';
+    var live = annotateSchedule(d.classes, periodTimes, scheduleCtx_())
+      .filter(function (c) { return c.current; });
+    if (!live.length) return '';
+    // Two classes can legitimately share a slot (semester-split); name the first and say so
+    // rather than silently picking one.
+    return 'Now: ' + (live[0].description || live[0].code) +
+      (live.length > 1 ? ' (+' + (live.length - 1) + ' sharing this period)' : '');
+  }
+
+  function renderTeacher(d, t) {
+    if (!d) { statusEl.textContent = 'No record found for ' + t.name + '.'; return; }
+    statusEl.textContent = '';
+    var p = d.profile;
+    var html = backButtonHtml_();
+
+    html += section_('teacher', esc(p.name), '— Teacher',
+      '<div class="hit"><dl>' +
+      dlRow('Department', p.department) +
+      dlRow('Level', p.level) +
+      dlRow('Grades', p.grades) +
+      dlRow('Homerooms', p.homerooms) +
+      dlRow('Core', p.core) +
+      dlRow('Specials', p.specials) +
+      dlRow('Fine-Arts Electives', p.fineArts) +
+      dlRow('Athletics', p.athletics) +
+      dlRow('ELC', p.elc) +
+      dlRow('Active', p.active) +
+      '</dl></div>', true);
+
+    /* A teacher's classes get the SAME treatment as a student's: today's clock times, in
+       school-day order, with the one in session bolded (Josh, 2026-09-16). Reuses
+       annotateSchedule rather than a second ordering rule, so the Friday reversal, delay-day
+       bells and quarter filtering behave identically on both pages. */
+    var tctx = scheduleCtx_();
+    var tsched = annotateSchedule(d.classes, periodTimes, tctx);
+    var tAnyTimes = tsched.some(function (c) { return c.beginLabel; });
+    // annotateSchedule returns its OWN row shape and drops `students`; carry it back by key.
+    var tCount = {};
+    d.classes.forEach(function (c) { tCount[c.key] = c.students; });
+
+    html += section_('teacherClasses', 'Classes', '(' + d.classes.length + ')',
+      dayBarHtml_(tsched, tctx, tAnyTimes, '') +
+      (tsched.length ? tsched.map(function (c, i) {
+        var time = c.offQuarter ? 'not this quarter'
+          : c.beginLabel ? (c.beginLabel + (c.endLabel ? '–' + c.endLabel : ''))
+            : (tAnyTimes && c.period ? 'not today' : '');
+        return '<button class="cls' + (c.current ? ' now' : (tAnyTimes && !c.meetsToday ? ' off' : '')) +
+          '" data-cl="' + i + '">' +
+          (time ? '<span class="clstime">' + esc(time) + '</span>' : '') +
+          esc(c.description || c.code) +
+          (c.current ? '<span class="nowtag">' + (c.sharedSlot ? 'NOW?' : 'NOW') + '</span>' : '') +
+          '<div class="t">' + esc([c.period, c.room ? 'Room ' + c.room : '',
+            tCount[c.key] + ' student' + (tCount[c.key] === 1 ? '' : 's'),
+            c.quarters, c.category].filter(String).join(' · ')) + '</div></button>';
+      }).join('') : '<div class="hit">No classes on the schedule tab.</div>'), true);
+
+    resultsEl.innerHTML = html;
+    bindBack_();
+    bindSections_();
+    Array.prototype.forEach.call(resultsEl.querySelectorAll('[data-cl]'), function (btn) {
+      btn.addEventListener('click', function () {
+        // tsched, not d.classes — annotateSchedule reorders into school-day order, so the
+        // index would otherwise open the wrong class.
+        openClass(tsched[Number(btn.getAttribute('data-cl'))]);
+      });
+    });
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------- class detail: instructor first, class info, then the roster ---------- */
+  function openClass(c, push) {
+    if (push !== false) navPush_({ type: 'class', ref: c });
+    if (tabsData) { reqSeq++; renderClass(classDetail(tabsData, c.key), c); return; }
+    var seq = ++reqSeq;
+    statusEl.textContent = 'Loading ' + (c.description || c.code) + '…';
+    google.script.run
+      .withSuccessHandler(function (d) { if (seq === reqSeq) renderClass(d, c); })
+      .withFailureHandler(function (err) {
+        if (seq === reqSeq) statusEl.textContent = 'Error: ' + err.message;
+      })
+      .classApi(c.key);
+  }
+
+  function renderClass(d, c) {
+    if (!d) { statusEl.textContent = 'No record found for ' + (c.description || c.code) + '.'; return; }
+    statusEl.textContent = '';
+    var p = d.profile;
+    var html = backButtonHtml_();
+
+    html += section_('classInstructors', 'Instructor' + (d.instructors.length > 1 ? 's' : ''), '',
+      (d.instructors.length ? d.instructors.map(function (t, i) {
+        if (!t.id) return '<div class="hit">' + esc(t.name) + '</div>';
+        var meta = [t.department, t.level, t.grades ? 'Grades ' + t.grades : '']
+          .filter(String).join(' · ') || 'tap for profile';
+        return '<button class="person" data-t="' + i + '">' +
+          '<span class="pname">' + esc(t.name) + ' <span class="tag">Teacher</span></span>' +
+          '<span class="pmeta">' + esc(meta) + '</span></button>';
+      }).join('') : '<div class="hit">None on file.</div>'), true);
+
+    html += section_('classInfo', esc(p.description || p.code), '— Class',
+      '<div class="hit"><dl>' +
+      dlRow('Class Code', p.code) +
+      dlRow('Period', p.period) +
+      dlRow('Room', p.room) +
+      dlRow('Category', p.category) +
+      dlRow('Grades', p.grades) +
+      dlRow('Quarters', p.quarters) +
+      dlRow('Students', String(p.students)) +
+      '</dl></div>', true);
+
+    html += section_('classRoster', 'Students', '(' + d.students.length + ')',
+      (d.students.length ? d.students.map(function (s, i) {
+        var meta = ['Grade ' + dispGrade(s.grade), s.homeroom, s.homeroomTeacher]
+          .filter(function (x) { return x && x !== 'Grade '; }).join(' · ');
+        return '<button class="person" data-s="' + i + '">' +
+          '<span class="pname">' + esc(s.name) + '</span>' +
+          '<span class="pmeta">' + esc(meta) + '</span></button>';
+      }).join('') : '<div class="hit">No students on file.</div>'), true);
+
+    resultsEl.innerHTML = html;
+    bindBack_();
+    bindSections_();
+    Array.prototype.forEach.call(resultsEl.querySelectorAll('.person'), function (btn) {
+      btn.addEventListener('click', function () {
+        if (btn.hasAttribute('data-t')) openTeacher(d.instructors[Number(btn.getAttribute('data-t'))]);
+        else openPerson(d.students[Number(btn.getAttribute('data-s'))]);
+      });
+    });
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------- rooms: building → room → that room's day ----------
+     All built in the browser from the dataset already loaded (Student Schedules + Period
+     Times), so no server call and no cache change. roomDay (SearchClient) runs the room's
+     classes through annotateSchedule — the Friday reversal, delay-day bells and quarter
+     filtering are the same code the student and teacher schedules use. */
+  var roomClasses_ = null, roomClassesFrom_ = null;
+  function roomClasses() {
+    // buildClasses walks the whole schedule tab; the grid re-renders every minute, so build it
+    // once per dataset rather than once per room tile.
+    if (roomClassesFrom_ !== tabsData) { roomClasses_ = buildClasses(tabsData || []); roomClassesFrom_ = tabsData; }
+    return roomClasses_;
+  }
+
+  /** The short status pill for a room tile / heading. '' when there's nothing to say. */
+  function roomPill_(st) {
+    if (st.state === 'inuse') return '<span class="rpill inuse">In use</span>';
+    if (st.state === 'open' || st.state === 'free') {
+      // A room with untimed classes can't be PROMISED free — same "?" as the NOW? tag.
+      return '<span class="rpill open">' + (st.uncertain ? 'Open?' : 'Open') + '</span>';
+    }
+    return '';
+  }
+
+  function openRooms_(push) {
+    if (!tabsData) { statusEl.textContent = 'Still loading the schedule — try again in a moment.'; return; }
+    if (push !== false) navPush_({ type: 'rooms', ref: { name: 'Rooms' } });
+    // Only one building today; still ask, so adding the others is a config line, not a redesign.
+    statusEl.textContent = 'Pick a building.';
+    var cls = roomClasses();
+    resultsEl.innerHTML = backButtonHtml_() +
+      '<div class="grouplabel">Buildings</div><div class="people">' +
+      ROOM_BUILDINGS.map(function (b, i) {
+        var n = buildingRooms(cls, b.id).length;
+        return '<button class="person" data-b="' + i + '"><span class="pname">' + esc(b.name) +
+          '</span><span class="pmeta">' + n + ' rooms</span></button>';
+      }).join('') + '</div>';
+    bindBack_();
+    Array.prototype.forEach.call(resultsEl.querySelectorAll('[data-b]'), function (btn) {
+      btn.addEventListener('click', function () {
+        var b = ROOM_BUILDINGS[Number(btn.getAttribute('data-b'))];
+        openBuilding_({ id: b.id, name: b.name });
+      });
+    });
+    window.scrollTo(0, 0);
+  }
+
+  function openBuilding_(b, push) {
+    if (push !== false) navPush_({ type: 'building', ref: b });
+    renderBuilding_(b);
+    window.scrollTo(0, 0);
+  }
+
+  /* Every room as a tile with what's happening in it NOW, so "find me a free room" is answered
+     on this screen without opening twenty rooms one by one. */
+  function renderBuilding_(b) {
+    var cls = roomClasses(), ctx = scheduleCtx_();
+    var tiles = buildingRooms(cls, b.id).map(function (r, i) {
+      var rd = roomDay(cls, periodTimes, r.room, ctx);
+      var st = rd.status;
+      var line = st.state === 'inuse'
+        ? (st.live[0].description || st.live[0].code) + (st.live.length > 1 ? ' (+' + (st.live.length - 1) + ')' : '')
+        : st.state === 'open' ? 'until ' + searchTimeLabel_(st.until)
+        : r.sections + ' class' + (r.sections === 1 ? '' : 'es');
+      return '<button class="roombtn" data-r="' + i + '"><span class="rn">' + esc(r.name) + ' ' +
+        roomPill_(st) + '</span><span class="rs">' + esc(line) + '</span></button>';
+    });
+    var t = schoolNow_();
+    statusEl.textContent = t.dayCol ? 'Tap a room for its full day.' : 'Weekend — tap a room for its usual weekday.';
+    resultsEl.innerHTML = backButtonHtml_() + '<div class="grouplabel">' + esc(b.name) + '</div>' +
+      '<div class="roomgrid">' + tiles.join('') + '</div>';
+    bindBack_();
+    var list = buildingRooms(cls, b.id);
+    Array.prototype.forEach.call(resultsEl.querySelectorAll('[data-r]'), function (btn) {
+      btn.addEventListener('click', function () {
+        var r = list[Number(btn.getAttribute('data-r'))];
+        openRoom_({ room: r.room, name: r.name, building: b.id, buildingName: b.name });
+      });
+    });
+  }
+
+  function openRoom_(r, push) {
+    if (push !== false) navPush_({ type: 'room', ref: r });
+    renderRoom_(r);
+    window.scrollTo(0, 0);
+  }
+
+  function renderRoom_(r) {
+    var ctx = scheduleCtx_();
+    var rd = roomDay(roomClasses(), periodTimes, r.room, ctx);
+    statusEl.textContent = '';
+    var clsRow = function (c, i, extraCls, timeText) {
+      return '<button class="cls' + (extraCls || '') + '" data-rc="' + i + '">' +
+        (timeText ? '<span class="clstime">' + esc(timeText) + '</span>' : '') +
+        esc(c.description || c.code) +
+        (c.current ? '<span class="nowtag">' + (c.sharedSlot ? 'NOW?' : 'NOW') + '</span>' : '') +
+        '<div class="t">' + esc([c.period, c.teacher,
+          c.students + ' student' + (c.students === 1 ? '' : 's'),
+          c.grades ? 'Gr ' + c.grades : '', c.quarters].filter(String).join(' · ')) +
+        '</div></button>';
+    };
+    var tappable = [];   // index → class, for the data-rc handlers below
+    var body = roomDayBarHtml_(rd, ctx) + (rd.rows.length ? rd.rows.map(function (x) {
+      var time = x.beginLabel + (x.endLabel ? '–' + x.endLabel : '');
+      if (x.kind === 'open') {
+        return '<div class="cls open' + (x.current ? ' now' : '') + '">' +
+          '<span class="clstime">' + esc(time) + '</span><span class="ol">Open</span>' +
+          (x.current ? '<span class="nowtag">NOW</span>' : '') +
+          '<div class="t">' + esc(x.period) + '</div></div>';
+      }
+      tappable.push(x);
+      return clsRow(x, tappable.length - 1, x.current ? ' now' : '', time);
+    }).join('') : '<div class="hit">No period times for this day.</div>');
+
+    var html = backButtonHtml_() +
+      section_('roomDay', esc(rd.name) + ' ' + roomPill_(rd.status), '— ' + esc(r.buildingName || ''), body, true);
+
+    if (rd.untimed.length) {
+      html += section_('roomUntimed', 'No set time in FACTS', '(' + rd.untimed.length + ')',
+        '<div class="daybar warn">FACTS gives these classes no period, so they can’t be placed on ' +
+        'the day above — the room may be in use during a period marked Open.</div>' +
+        rd.untimed.map(function (c) { tappable.push(c); return clsRow(c, tappable.length - 1, '', ''); }).join(''),
+        true);
+    }
+    if (rd.notToday.length) {
+      html += section_('roomNotToday', rd.weekend ? 'Not on Mondays' : 'Not meeting today',
+        '(' + rd.notToday.length + ')',
+        rd.notToday.map(function (c) {
+          tappable.push(c);
+          return clsRow(c, tappable.length - 1, ' off', c.offQuarter ? 'not this quarter' : 'not today');
+        }).join(''), false);
+    }
+
+    resultsEl.innerHTML = html;
+    bindBack_();
+    bindSections_();
+    Array.prototype.forEach.call(resultsEl.querySelectorAll('[data-rc]'), function (btn) {
+      btn.addEventListener('click', function () { openClass(tappable[Number(btn.getAttribute('data-rc'))]); });
+    });
+  }
+
+  /** The line above a room's day: what's happening in it right now, and where times came from. */
+  function roomDayBarHtml_(rd, ctx) {
+    var simNote = simNoteHtml_(ctx);
+    if (!rd.rows.length) return simNote;
+    if (rd.weekend) return simNote + '<div class="daybar">Weekend — showing this room’s usual Monday.</div>';
+    var st = rd.status, phrase;
+    if (st.state === 'inuse') {
+      phrase = st.live.length === 1
+        ? 'in use — <b>' + esc(st.live[0].description || st.live[0].code) + '</b> until ' + esc(searchTimeLabel_(st.until))
+        : st.live.length + ' classes share this period — <b>' +
+          st.live.map(function (c) { return esc(c.description || c.code); }).join('</b> or <b>') +
+          '</b> (compare the Q labels)';
+    } else if (st.state === 'open') {
+      phrase = '<b>open</b> now until ' + esc(searchTimeLabel_(st.until)) +
+        (st.uncertain ? ' — but see the classes with no set time below' : '');
+    } else if (st.state === 'free' || st.state === 'before' || st.state === 'after') {
+      // Josh, 2026-09-24: for a ROOM the question is "is anyone in it", not where the school
+      // day is — before school, after school and passing time all read the same.
+      phrase = 'currently unoccupied';
+    } else phrase = '';
+    if (bellToday && bellToday.closed) {
+      return simNote + '<div class="daybar warn"><b>' + esc(bellToday.mode || 'No school') +
+        '</b> per the bell calendar — times are the normal schedule' + (phrase ? ' · ' + phrase : '') + '</div>';
+    }
+    var mode = bellToday && bellToday.ok ? (bellToday.mode || '') : '';
+    var abnormal = mode && !/^normal/i.test(mode);
+    // "Normal Schedule: currently unoccupied" (Josh's wording). The rest stays ' · '-joined.
+    var modeLabel = mode ? '<b>' + esc(mode + (/schedule\s*$/i.test(mode) ? '' : ' Schedule')) + ':</b>' : '';
+    var bits = [];
+    if (phrase) bits.push(modeLabel ? modeLabel + ' ' + phrase : phrase);
+    else if (modeLabel) bits.push(modeLabel.replace(':</b>', '</b>'));
+    return simNote + (bits.length ? '<div class="daybar' + (abnormal ? ' warn' : '') + '">' + bits.join(' · ') + '</div>' : '');
+  }
+
+  /* ---------- search plumbing ---------- */
+  function run() {
+    var query = q.value.trim();
+    if (tabsData) {
+      reqSeq++; // cancel any in-flight server render
+      if (!query) { renderIdle_(); return; }
+      renderList(searchPeople(tabsData, query, { today: attendanceDate_(), presence: (presenceData||{}).presence }));
+      return;
+    }
+    if (query.length < 2) return; // server fallback keeps the old floor
+    var seq = ++reqSeq;
+    statusEl.textContent = 'Searching…';
+    google.script.run
+      .withSuccessHandler(function (res) { if (seq === reqSeq) renderList(res); })
+      .withFailureHandler(function (err) {
+        if (seq === reqSeq) statusEl.textContent = 'Error: ' + err.message;
+      })
+      .searchApi(query);
+  }
+  function runNow() { clearTimeout(debounceTimer); run(); }
+
+  // every keystroke searches: instantly once the local dataset is in, debounced
+  // server call for the few seconds before that
+  q.addEventListener('input', function () {
+    clearTimeout(debounceTimer);
+    if (tabsData) { run(); return; }
+    debounceTimer = setTimeout(run, 300);
+  });
+  go.addEventListener('click', runNow);
+  (function () {
+    var fv = document.getElementById('favview');
+    if (fv) fv.addEventListener('click', showFavorites_);
+  })();
+  q.addEventListener('keydown', function (e) { if (e.key === 'Enter') runNow(); });
+
+  /* ---------- deep link (?id=…&n=…) ----------
+     Campus Presence's muster roster links straight to a student's record, so a
+     front-office question ('where is Ezra Hale right now?') lands on the answer
+     instead of a search box. openPerson falls back to the personApi server call
+     because tabsData is still loading at this point; push=false keeps the entry
+     out of the back stack, so Back returns to an empty search rather than here. */
+  var DEEP_ID = (new URLSearchParams(location.search).get('id') || '').replace(/[^0-9A-Za-z._-]/g, '').slice(0, 32);
+  var DEEP_NAME = (new URLSearchParams(location.search).get('n') || '').replace(/[^A-Za-z ,.'\-]/g, '').slice(0, 60);
+  if (DEEP_ID) {
+    openPerson({ id: DEEP_ID, name: DEEP_NAME || 'that student' }, false);
+  }
+</script>
+</body>
+</html>
